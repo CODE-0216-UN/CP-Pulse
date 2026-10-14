@@ -1,0 +1,6 @@
+{
+  "name": "CP Pulse",
+  "description": "Mobile-first competitive programming habit and contest tracker with persistent streaks, contest reminders, and friends leaderboard.",
+  "requestFramePermissions": ["notifications"],
+  "majorCapabilities": []
+}

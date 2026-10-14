@@ -1,0 +1,203 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isFriendWith(targetUid) {
+      let fId = request.auth.uid < targetUid ? ('friend_' + request.auth.uid + '_' + targetUid) : ('friend_' + targetUid + '_' + request.auth.uid);
+      return exists(/databases/$(database)/documents/friendships/$(fId));
+    }
+
+    // Server-only collections: completely denied from client SDKs
+    match /credentials/{document=**} {
+      allow read, write: if false;
+    }
+    match /recoveryCodes/{document=**} {
+      allow read, write: if false;
+    }
+    match /rateLimits/{document=**} {
+      allow read, write: if false;
+    }
+    match /scheduledReminders/{document=**} {
+      allow read, write: if false;
+    }
+    match /syncLocks/{document=**} {
+      allow read, write: if false;
+    }
+    match /ownershipChallenges/{document=**} {
+      allow read, write: if false;
+    }
+    match /accountDeletions/{document=**} {
+      allow read, write: if false;
+    }
+    match /accountDeletionJobs/{document=**} {
+      allow read, write: if false;
+    }
+    match /codeforcesImportJobs/{document=**} {
+      allow read, write: if false;
+    }
+    match /handleSwitchJobs/{document=**} {
+      allow read, write: if false;
+    }
+
+    // User profiles: owner-only for privacy (raw settings, email, timezone, reminder times)
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      // Direct client creates CANNOT bypass Codeforces handle requirement or forge validation.
+      // Real user onboarding MUST go through server-controlled validation endpoint /api/users/onboarding.
+      allow create: if false;
+      allow update: if isOwner(userId) &&
+        request.resource.data.userId == userId &&
+        // Direct client updates CANNOT alter or inject codeforcesHandle (must use server validation endpoint /api/users/update-profile)
+        (!('codeforcesHandle' in request.resource.data) ||
+          (('codeforcesHandle' in resource.data) ? request.resource.data.codeforcesHandle == resource.data.codeforcesHandle : false)) &&
+        // Direct client updates CANNOT forge server-stamped validation flags
+        (!('cfValidated' in request.resource.data) ||
+          (('cfValidated' in resource.data) ? request.resource.data.cfValidated == resource.data.cfValidated : false)) &&
+        (!('cfValidatedAt' in request.resource.data) ||
+          (('cfValidatedAt' in resource.data) ? request.resource.data.cfValidatedAt == resource.data.cfValidatedAt : false)) &&
+        // Prevent forging computed solve counts
+        (!('totalUniqueSolves' in request.resource.data) ||
+          (('totalUniqueSolves' in resource.data) ? request.resource.data.totalUniqueSolves == resource.data.totalUniqueSolves : false)) &&
+        // Prevent forging totalXp, monthlyXp, level, title, xpBreakdown
+        (!('totalXp' in request.resource.data) ||
+          (('totalXp' in resource.data) ? request.resource.data.totalXp == resource.data.totalXp : false)) &&
+        (!('monthlyXp' in request.resource.data) ||
+          (('monthlyXp' in resource.data) ? request.resource.data.monthlyXp == resource.data.monthlyXp : false)) &&
+        (!('level' in request.resource.data) ||
+          (('level' in resource.data) ? request.resource.data.level == resource.data.level : false)) &&
+        (!('title' in request.resource.data) ||
+          (('title' in resource.data) ? request.resource.data.title == resource.data.title : false)) &&
+        (!('xpBreakdown' in request.resource.data) ||
+          (('xpBreakdown' in resource.data) ? request.resource.data.xpBreakdown == resource.data.xpBreakdown : false)) &&
+        // Prevent forging ranks
+        (!('ranks' in request.resource.data) ||
+          (('ranks' in resource.data) ? request.resource.data.ranks == resource.data.ranks : false)) &&
+        // Prevent forging ownership verification fields
+        (!('ownershipStatus' in request.resource.data) ||
+          (('ownershipStatus' in resource.data) ? request.resource.data.ownershipStatus == resource.data.ownershipStatus : false)) &&
+        (!('cfOwnershipStatus' in request.resource.data) ||
+          (('cfOwnershipStatus' in resource.data) ? request.resource.data.cfOwnershipStatus == resource.data.cfOwnershipStatus : false)) &&
+        (!('ownershipChallenge' in request.resource.data) ||
+          (('ownershipChallenge' in resource.data) ? request.resource.data.ownershipChallenge == resource.data.ownershipChallenge : false)) &&
+        // Prevent forging linked-account verification status, sync metadata, or solve counts via direct client writes
+        (!('linkedAccounts' in request.resource.data) ||
+          (('linkedAccounts' in resource.data) ? request.resource.data.linkedAccounts == resource.data.linkedAccounts : false));
+      allow delete: if false;
+    }
+
+    // Username unique registry: exposes only minimal public identity for exact search (no emails or settings)
+    // Direct client writes CANNOT bypass server atomic reservation (/api/auth/register-username or /api/users/onboarding).
+    match /usernames/{username} {
+      allow read: if isSignedIn();
+      allow create, update, delete: if false;
+    }
+
+    // Practice Logs: strictly owner-only
+    match /practiceLogs/{logId} {
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.activeMinutes is number &&
+        request.resource.data.activeMinutes >= 1 &&
+        request.resource.data.activeMinutes <= 1440 &&
+        request.resource.data.problemTitle is string &&
+        request.resource.data.problemTitle.size() <= 150;
+      allow update: if isSignedIn() &&
+        resource.data.userId == request.auth.uid &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.activeMinutes is number &&
+        request.resource.data.activeMinutes >= 1 &&
+        request.resource.data.activeMinutes <= 1440;
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // Contests: strictly owner-only
+    match /contests/{contestId} {
+      allow get: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.name is string &&
+        request.resource.data.name.size() <= 150 &&
+        request.resource.data.platform is string;
+      allow update: if isSignedIn() &&
+        resource.data.userId == request.auth.uid &&
+        request.resource.data.userId == request.auth.uid;
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // Friend Requests: server-authoritative mutations only (/api/friends/request and /api/friends/respond)
+    match /friendRequests/{requestId} {
+      allow get, list: if isSignedIn() &&
+        (resource.data.fromUserId == request.auth.uid || resource.data.toUserId == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    // Blocked Users: server-authoritative mutations only (/api/friends/block and /api/friends/unblock)
+    match /blockedUsers/{blockId} {
+      allow get, list: if isSignedIn() && resource.data.blockerId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    // Friendships: server-authoritative mutations only (/api/friends/respond)
+    match /friendships/{friendshipId} {
+      allow get, list: if isSignedIn() && (request.auth.uid in resource.data.users);
+      allow create, update, delete: if false;
+    }
+
+    // XP Ledger: owner-only read, direct client writes blocked
+    match /xpLedger/{eventId} {
+      allow get, list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    // Solved Problems: owner-only read, direct client writes blocked
+    match /solvedProblems/{solveId} {
+      allow get, list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create, update, delete: if false;
+    }
+
+    // FCM Device Tokens: strictly owner-only
+    match /deviceTokens/{userId}/tokens/{tokenId} {
+      allow get, list, create, update, delete: if isOwner(userId);
+    }
+
+    // User Summaries: server-authoritative progress summaries (direct client modification is blocked)
+    match /userSummaries/{userId} {
+      allow read: if isOwner(userId) || (
+        isSignedIn() &&
+        isFriendWith(userId) &&
+        !exists(/databases/$(database)/documents/blockedUsers/$(userId + '_' + request.auth.uid)) &&
+        !exists(/databases/$(database)/documents/blockedUsers/$(request.auth.uid + '_' + userId))
+      );
+      // Client writes CANNOT forge streaks, solve counts, or XP
+      allow create, update: if false;
+      allow delete: if false;
+    }
+
+    // In-app Notifications: strictly owner-only
+    match /notifications/{notificationId} {
+      allow get, list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if false;
+      allow update: if isSignedIn() &&
+        resource.data.userId == request.auth.uid &&
+        request.resource.data.userId == request.auth.uid &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read', 'readAt']);
+      allow delete: if isSignedIn() && resource.data.userId == request.auth.uid;
+    }
+  }
+}

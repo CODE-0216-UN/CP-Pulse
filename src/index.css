@@ -1,0 +1,126 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-page: #0f172a;
+    --bg-card: #1e293b;
+    --bg-surface: #334155;
+    --bg-input: #0f172a;
+    --text-primary: #f8fafc;
+    --text-secondary: #cbd5e1;
+    --text-muted: #94a3b8;
+    --border-color: #334155;
+    --color-success: #10b981;
+    --color-warning: #f59e0b;
+    --color-danger: #ef4444;
+    --color-info: #06b6d4;
+    --btn-text: #ffffff;
+  }
+
+  html.light {
+    --bg-page: #f8fafc;
+    --bg-card: #ffffff;
+    --bg-surface: #f1f5f9;
+    --bg-input: #ffffff;
+    --text-primary: #0f172a;
+    --text-secondary: #334155;
+    --text-muted: #64748b;
+    --border-color: #e2e8f0;
+    --color-success: #059669;
+    --color-warning: #d97706;
+    --color-danger: #dc2626;
+    --color-info: #0891b2;
+    --btn-text: #ffffff;
+  }
+
+  html.light body {
+    background-color: var(--bg-page);
+    color: var(--text-primary);
+  }
+
+  /* Semantic utilities used by new/refactored components. */
+  .theme-page { background-color: var(--bg-page); color: var(--text-primary); }
+  .theme-card { background-color: var(--bg-card); color: var(--text-primary); border-color: var(--border-color); }
+  .theme-surface { background-color: var(--bg-surface); color: var(--text-primary); }
+  .theme-input { background-color: var(--bg-input); color: var(--text-primary); border-color: var(--border-color); }
+  .theme-text-primary { color: var(--text-primary); }
+  .theme-text-secondary { color: var(--text-secondary); }
+  .theme-text-muted { color: var(--text-muted); }
+  .theme-border { border-color: var(--border-color); }
+
+  /* Controlled surface background remaps for light mode */
+  html.light .bg-slate-900 {
+    background-color: #ffffff !important;
+  }
+
+  html.light .bg-slate-850,
+  html.light .bg-slate-900\/60,
+  html.light .bg-slate-900\/80,
+  html.light .bg-slate-900\/90,
+  html.light .bg-slate-900\/95 {
+    background-color: #f8fafc !important;
+  }
+
+  html.light .bg-slate-800 {
+    background-color: #f1f5f9 !important;
+  }
+
+  html.light .bg-slate-800\/80,
+  html.light .bg-slate-800\/60,
+  html.light .bg-slate-800\/40,
+  html.light .bg-slate-800\/30 {
+    background-color: #f1f5f9 !important;
+  }
+
+  html.light .border-slate-800,
+  html.light .border-slate-700 {
+    border-color: #e2e8f0 !important;
+  }
+
+  /* Specific slate text mappings for light mode (does NOT touch buttons, badges, spans or headings directly) */
+  html.light .text-slate-200,
+  html.light .text-slate-300 {
+    color: #1e293b !important;
+  }
+
+  html.light .text-slate-400 {
+    color: #475569 !important;
+  }
+
+  html.light .text-slate-500 {
+    color: #64748b !important;
+  }
+
+  /* White text on remapped white cards/inputs is unreadable. In light mode it
+     becomes primary ink unless the control still has a colored/dark surface. */
+  html.light .text-white {
+    color: var(--text-primary) !important;
+  }
+
+  /* Keep high-contrast text on solid colored buttons, badges, and active tabs */
+  .btn-primary,
+  .btn-emerald,
+  [class*="bg-emerald-600"],
+  [class*="bg-indigo-600"],
+  [class*="bg-rose-600"],
+  [class*="bg-amber-600"],
+  [class*="bg-cyan-600"] {
+    color: #ffffff !important;
+  }
+
+  html.light [class*="bg-emerald-"] .text-white,
+  html.light [class*="bg-indigo-"] .text-white,
+  html.light [class*="bg-rose-"] .text-white,
+  html.light [class*="bg-amber-"] .text-white,
+  html.light [class*="bg-cyan-"] .text-white,
+  html.light [class*="bg-gradient"] .text-white,
+  html.light [class*="bg-gradient"][class~="text-white"] {
+    color: #ffffff !important;
+  }
+
+  body {
+    overflow-x: hidden;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+}

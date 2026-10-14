@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: cp-pulse-backend
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+      - key: FRONTEND_ORIGINS
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT_KEY
+        sync: false
+      - key: BACKEND_URL
+        sync: false
+      - key: ACCOUNT_DELETION_RETRY_SECRET
+        sync: false
