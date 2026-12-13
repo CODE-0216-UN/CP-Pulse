@@ -1,8 +1,8 @@
 import React from 'react';
-import { Activity, BarChart3, CalendarDays, ChevronRight, CircleUserRound, LayoutGrid, Timer, UsersRound } from 'lucide-react';
+import { Activity, BarChart3, CalendarDays, CircleUserRound, House, Timer, UsersRound } from 'lucide-react';
 
 const sections = [
-  { id: 'home', label: 'Today', icon: LayoutGrid },
+  { id: 'home', label: 'Today', icon: House },
   { id: 'practice', label: 'Practice', icon: Timer },
   { id: 'contests', label: 'Contests', icon: CalendarDays },
   { id: 'solves', label: 'Progress', icon: BarChart3 },
@@ -14,7 +14,8 @@ export type PulseTab = typeof sections[number]['id'];
 
 export function readPulseRoute() {
   const [segment, action] = window.location.hash.slice(1).split('/');
-  const tab = sections.find(section => section.id === segment)?.id || 'home';
+  const invite = new URLSearchParams(window.location.search).get('invite');
+  const tab = sections.find(section => section.id === segment)?.id || (invite ? 'friends' : 'home');
   return { tab, logPractice: tab === 'practice' && action === 'log' };
 }
 
@@ -36,7 +37,7 @@ export function PulseNavigation({ tab, onNavigate }: { tab: PulseTab; onNavigate
       <nav aria-label="Workspace navigation">
         {sections.map(({ id, label, icon: Icon }) => <a key={id} href={pulseHref(id)} aria-current={tab === id ? 'page' : undefined}
           onClick={event => follow(event, id)}>
-          <Icon size={19} /> <span>{label}</span>{tab === id && <ChevronRight className="pulse-nav-chevron" size={16} />}
+          <Icon size={19} /> <span>{label}</span>
         </a>)}
       </nav>
       <p className="pulse-credit">Created by<br /><strong>MD. Mahadi Hasan Fahim</strong></p>
@@ -44,7 +45,7 @@ export function PulseNavigation({ tab, onNavigate }: { tab: PulseTab; onNavigate
     <nav className="pulse-mobile-nav" aria-label="Mobile navigation">
       {sections.filter(section => section.id !== 'friends').map(({ id, label, icon: Icon }) => <a key={id} href={pulseHref(id)}
         aria-current={(tab === id || (id === 'profile' && tab === 'friends')) ? 'page' : undefined} onClick={event => follow(event, id)}>
-        <Icon size={21} /> <span>{label}</span>
+        <span className="pulse-mobile-nav-icon"><Icon size={21} /></span><span>{label}</span>
       </a>)}
     </nav>
   </>;
