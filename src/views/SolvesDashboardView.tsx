@@ -2,10 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { usePractice } from '../context/PracticeContext';
 import { PLATFORMS, PLATFORMS_MAP, normalizePlatform } from '../lib/platformRegistry';
-import { SolvedProblemRecord, SolvesDashboardStats } from '../types';
+import { PracticeLog, SolvedProblemRecord, SolvesDashboardStats } from '../types';
 import { ActivityHeatmap } from '../components/ActivityHeatmap';
 import { DashboardSkeleton } from '../components/Skeletons';
 import { apiFetch } from '../lib/apiClient';
+import { getCanonicalProblemKey } from '../lib/canonicalProblem';
+import { getPresetDateBounds, getRelativeDateInTimezone } from '../lib/timezoneDates';
 import {
   Code2,
   CheckCircle2,
@@ -21,9 +23,64 @@ import {
   AlertCircle
 , Activity } from 'lucide-react';
 
+function getDemoSolveStats(logs: PracticeLog[], filters: {
+  selectedPlatform: string; selectedSource: string; startDate?: string; endDate?: string;
+  searchQuery: string; page: number; pageSize: number; timezone: string;
+}): SolvesDashboardStats {
+  const unique = new Map<string, { log: PracticeLog; record: SolvedProblemRecord }>();
+  for (const log of [...logs].sort((a, b) => a.sessionDate.localeCompare(b.sessionDate) || a.timestamp - b.timestamp)) {
+    if (log.status !== 'solved') continue;
+    const { canonicalProblemId, platformId } = getCanonicalProblemKey(log.platform, log.problemIdentifier || log.problemTitle, log.problemUrl);
+    if (unique.has(canonicalProblemId)) continue;
+    const date = new Date(`${log.sessionDate}T12:00:00Z`);
+    unique.set(canonicalProblemId, { log, record: {
+      id: log.id, userId: log.userId, canonicalProblemId, platformId, problemTitle: log.problemTitle,
+      problemUrl: log.problemUrl, tags: log.topic ? [log.topic] : [], firstSolvedAt: date.toISOString(),
+      firstSolvedTimestamp: date.getTime(), source: 'manual', manualNotes: log.notes,
+      manualActiveMinutes: log.activeMinutes, manualSessionDate: log.sessionDate, importedSubmissionIds: [],
+      createdAt: log.createdAt, updatedAt: log.updatedAt,
+    } });
+  }
+  const platformBreakdown: Record<string, number> = {};
+  const solveCountsByDate: Record<string, number> = {};
+  const all = [...unique.values()].filter(({ record }) => filters.selectedPlatform === 'all' || record.platformId === filters.selectedPlatform);
+  for (const { log, record } of all) {
+    platformBreakdown[record.platformId] = (platformBreakdown[record.platformId] || 0) + 1;
+    solveCountsByDate[log.sessionDate] = (solveCountsByDate[log.sessionDate] || 0) + 1;
+  }
+  const dates = Object.keys(solveCountsByDate).sort();
+  let bestSolveStreak = 0;
+  let streak = 0;
+  let previous = -Infinity;
+  for (const value of dates) {
+    const day = Date.parse(value);
+    streak = day - previous === 86_400_000 ? streak + 1 : 1;
+    bestSolveStreak = Math.max(streak, bestSolveStreak);
+    previous = day;
+  }
+  const last = dates[dates.length - 1];
+  const currentSolveStreak = last && last >= getRelativeDateInTimezone(-1, filters.timezone) ? streak : 0;
+  const q = filters.searchQuery.trim().toLowerCase();
+  const matches = all.filter(({ log, record }) => {
+    if (filters.selectedSource !== 'all' && filters.selectedSource !== record.source) return false;
+    if (filters.startDate && log.sessionDate < filters.startDate) return false;
+    if (filters.endDate && log.sessionDate > filters.endDate) return false;
+    return !q || [log.problemTitle, record.canonicalProblemId, log.topic || ''].some(value => value.toLowerCase().includes(q));
+  }).reverse();
+  const offset = (filters.page - 1) * filters.pageSize;
+  return {
+    totalUniqueSolves: all.length, platformBreakdown, sourceBreakdown: { imported: 0, manual: all.length, merged: 0 },
+    solvesInSelectedRange: matches.length, currentSolveStreak, bestSolveStreak, solveCountsByDate,
+    allSolvesCount: all.length, totalMatchingSolves: matches.length, page: filters.page, pageSize: filters.pageSize,
+    totalPages: Math.max(1, Math.ceil(matches.length / filters.pageSize)),
+    recentSolves: matches.slice(offset, offset + filters.pageSize).map(({ record }) => record),
+  };
+}
+
 export const SolvesDashboardView: React.FC<{ onNavigate?: (tab: string) => void }> = ({ onNavigate }) => {
   const { user, userProfile, isDemoMode } = useAuth();
-  const { streaks } = usePractice();
+  const { streaks, logs } = usePractice();
+  const demoLogs = isDemoMode ? logs : null;
 
   const [dateRange, setDateRange] = useState<'all' | '365d' | '90d' | '30d' | 'month' | 'week' | 'custom'>('365d');
   const [customStartDate, setCustomStartDate] = useState('');
@@ -42,39 +99,6 @@ export const SolvesDashboardView: React.FC<{ onNavigate?: (tab: string) => void 
 
   const timezone = userProfile?.timezone || 'Asia/Dhaka';
 
-  const calculateDateBounds = () => {
-    const now = new Date();
-    let startDate: string | undefined;
-    let endDate: string | undefined;
-
-    if (dateRange === '30d') {
-      const d = new Date();
-      d.setDate(d.getDate() - 30);
-      startDate = d.toISOString().split('T')[0];
-    } else if (dateRange === '90d') {
-      const d = new Date();
-      d.setDate(d.getDate() - 90);
-      startDate = d.toISOString().split('T')[0];
-    } else if (dateRange === '365d') {
-      const d = new Date();
-      d.setDate(d.getDate() - 365);
-      startDate = d.toISOString().split('T')[0];
-    } else if (dateRange === 'month') {
-      const d = new Date(now.getFullYear(), now.getMonth(), 1);
-      startDate = d.toISOString().split('T')[0];
-    } else if (dateRange === 'week') {
-      const day = now.getDay();
-      const diff = now.getDate() - day + (day === 0 ? -6 : 1); // Monday
-      const monday = new Date(now.setDate(diff));
-      startDate = monday.toISOString().split('T')[0];
-    } else if (dateRange === 'custom') {
-      startDate = customStartDate || undefined;
-      endDate = customEndDate || undefined;
-    }
-
-    return { startDate, endDate };
-  };
-
   const loadDashboardData = async () => {
     // Validate custom date range
     if (dateRange === 'custom') {
@@ -87,7 +111,14 @@ export const SolvesDashboardView: React.FC<{ onNavigate?: (tab: string) => void 
     setLoading(true);
     setError(null);
 
-    const { startDate, endDate } = calculateDateBounds();
+    const { startDate, endDate } = dateRange === 'all' ? {} : dateRange === 'custom'
+      ? { startDate: customStartDate || undefined, endDate: customEndDate || undefined }
+      : getPresetDateBounds(dateRange, timezone);
+    if (demoLogs) {
+      setStats(getDemoSolveStats(demoLogs, { selectedPlatform, selectedSource, startDate, endDate, searchQuery, page: currentPage, pageSize, timezone }));
+      setLoading(false);
+      return;
+    }
     const queryParams = new URLSearchParams();
     if (selectedPlatform !== 'all') queryParams.set('platform', selectedPlatform);
     if (selectedSource !== 'all') queryParams.set('source', selectedSource);
@@ -124,7 +155,7 @@ export const SolvesDashboardView: React.FC<{ onNavigate?: (tab: string) => void 
 
   useEffect(() => {
     loadDashboardData();
-  }, [dateRange, customStartDate, customEndDate, selectedPlatform, selectedSource, searchQuery, currentPage, user?.uid, isDemoMode]);
+  }, [dateRange, customStartDate, customEndDate, selectedPlatform, selectedSource, searchQuery, currentPage, user?.uid, demoLogs, timezone]);
 
   // Reset to page 1 on filter or search changes
   const handleFilterChange = (updater: () => void) => {
@@ -155,15 +186,11 @@ export const SolvesDashboardView: React.FC<{ onNavigate?: (tab: string) => void 
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-3xl border border-slate-800 bg-slate-900/80 p-6 backdrop-blur-md">
         <div>
-          <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-xs font-semibold text-cyan-400 mb-2">
-            <Layers className="w-3.5 h-3.5" />
-            <span>Unified Solves Engine</span>
-          </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            Solve Activity &amp; Deduplication
+            Solve progress
           </h1>
           <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-xl">
-            Deduplicated unique accepted problems merged across Codeforces, LeetCode, AtCoder, VJudge, and 26+ online judges.
+            Unique solved problems across your platforms.
           </p>
         </div>
 

@@ -13,6 +13,7 @@ export const ContestsView: React.FC = () => {
     publicContests,
     loading,
     publicLoading,
+    publicError,
     addContest,
     updateContest,
     deleteContest,
@@ -40,6 +41,8 @@ export const ContestsView: React.FC = () => {
   const [registrationStatus, setRegistrationStatus] = useState<ContestRegistrationStatus>('registered');
   const [reminders, setReminders] = useState<number[]>([1440, 60, 15]);
   const [isSaving, setIsSaving] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const [trackingId, setTrackingId] = useState<string | null>(null);
 
   // Format countdown
   const getContestTimingState = (startTimeIso: string, durationMins: number) => {
@@ -63,6 +66,7 @@ export const ContestsView: React.FC = () => {
   };
 
   const handleOpenAddModal = () => {
+    setActionError('');
     setEditingContestId(null);
     setName('');
     setPlatform('Codeforces');
@@ -84,6 +88,7 @@ export const ContestsView: React.FC = () => {
   };
 
   const handleEditClick = (contest: Contest) => {
+    setActionError('');
     setEditingContestId(contest.id);
     setName(contest.name);
     setPlatform(contest.platform);
@@ -105,7 +110,11 @@ export const ContestsView: React.FC = () => {
 
   const handleSaveContest = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim()) {
+      setActionError('Enter a contest name.');
+      return;
+    }
+    setActionError('');
     setIsSaving(true);
 
     try {
@@ -136,9 +145,22 @@ export const ContestsView: React.FC = () => {
       }
       setIsModalOpen(false);
     } catch (err) {
-      console.error("Save contest error:", err);
+      setActionError('Could not save the contest. Check your connection and try again.');
+      console.error('Save contest error:', err);
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleTrackContest = async (contest: Contest) => {
+    setTrackingId(contest.id);
+    setActionError('');
+    try {
+      await addPublicContestToMyContests(contest);
+    } catch {
+      setActionError('Could not track this contest. Try again.');
+    } finally {
+      setTrackingId(null);
     }
   };
 
@@ -394,10 +416,14 @@ export const ContestsView: React.FC = () => {
             </button>
           </div>
 
+          {publicError && <p role="alert" className="text-sm text-rose-400">{publicError}</p>}
+          {actionError && !isModalOpen && <p role="alert" className="text-sm text-rose-400">{actionError}</p>}
           {publicLoading ? (
             <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-8 text-center text-xs text-slate-400">
               Fetching public rounds from Codeforces API...
             </div>
+          ) : !publicContests.length && !publicError ? (
+            <p className="pulse-status">No upcoming public contests right now.</p>
           ) : (
             <div className="grid grid-cols-1 gap-3">
               {publicContests.map((pc) => {
@@ -442,11 +468,12 @@ export const ContestsView: React.FC = () => {
                         </span>
                       ) : (
                         <button
-                          onClick={() => addPublicContestToMyContests(pc)}
+                          disabled={trackingId !== null}
+                          onClick={() => handleTrackContest(pc)}
                           className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition active:scale-95"
                         >
                           <BookmarkPlus className="w-3.5 h-3.5" />
-                          <span>Add to My Contests</span>
+                          <span>{trackingId === pc.id ? 'Adding…' : 'Add to My Contests'}</span>
                         </button>
                       )}
 
@@ -454,6 +481,7 @@ export const ContestsView: React.FC = () => {
                         <a
                           href={pc.url}
                           target="_blank"
+                          aria-label={`Open ${pc.name}`}
                           rel="noopener noreferrer"
                           className="rounded-xl border border-slate-700 bg-slate-800 p-2 text-slate-400 hover:text-white transition"
                         >
@@ -481,6 +509,7 @@ export const ContestsView: React.FC = () => {
             </p>
 
             <form onSubmit={handleSaveContest} className="mt-5 space-y-4">
+              {actionError && <p role="alert" className="text-sm text-rose-400">{actionError}</p>}
               <div>
                 <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
                   Contest Name <span className="text-rose-400">*</span>

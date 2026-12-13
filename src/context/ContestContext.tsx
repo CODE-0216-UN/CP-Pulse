@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useMemo } from 'react';
+import React, { createContext, useContext, useEffect, useState, useMemo, useRef } from 'react';
 import { collection, query, where, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { useAuth } from './AuthContext';
@@ -11,6 +11,7 @@ interface ContestContextType {
   publicContests: Contest[];
   loading: boolean;
   publicLoading: boolean;
+  publicError: string | null;
   addContest: (contest: Omit<Contest, 'id' | 'userId' | 'createdAt' | 'updatedAt'>) => Promise<string>;
   updateContest: (id: string, updates: Partial<Contest>) => Promise<void>;
   deleteContest: (id: string) => Promise<void>;
@@ -27,7 +28,9 @@ export const ContestProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [myContests, setMyContests] = useState<Contest[]>([]);
   const [publicContests, setPublicContests] = useState<Contest[]>([]);
   const [loading, setLoading] = useState(true);
-  const [publicLoading, setPublicLoading] = useState(false);
+  const [publicLoading, setPublicLoading] = useState(true);
+  const [publicError, setPublicError] = useState<string | null>(null);
+  const publicRequest = useRef<AbortController | null>(null);
 
   // Load user's saved contests
   useEffect(() => {
@@ -72,33 +75,41 @@ export const ContestProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   // Load public contest feed from backend API
   const refreshPublicContests = async () => {
+    if (publicRequest.current) return;
+    const controller = new AbortController();
+    publicRequest.current = controller;
+    const timeout = setTimeout(() => controller.abort(), 20_000);
     setPublicLoading(true);
+    setPublicError(null);
     try {
-      const res = await apiFetch('/api/public-contests');
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && Array.isArray(data.contests)) {
-          const formatted: Contest[] = data.contests.map((c: any) => ({
-            id: c.id,
-            userId: 'public',
-            name: c.name,
-            platform: c.platform,
-            division: c.division || '',
-            url: c.url,
-            startTime: c.startTime,
-            durationMinutes: c.durationMinutes || 120,
-            registrationStatus: 'not_registered',
-            reminders: [1440, 60, 15],
-            isPublicDiscovered: true,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
-          }));
-          setPublicContests(formatted);
-        }
-      }
-    } catch (e) {
-      console.warn("Public contest API fetch warning:", e);
+      const res = await apiFetch('/api/public-contests', { signal: controller.signal });
+      if (!res.ok) throw new Error('Contest feed request failed.');
+      const data = await res.json();
+      if (!data.success || !Array.isArray(data.contests)) throw new Error('Invalid contest feed.');
+      const now = new Date().toISOString();
+      const contests: Contest[] = data.contests.map((contest: Contest) => ({
+        id: contest.id,
+        userId: 'public',
+        name: contest.name,
+        platform: contest.platform,
+        division: contest.division || '',
+        url: contest.url,
+        startTime: contest.startTime,
+        durationMinutes: contest.durationMinutes || 120,
+        registrationStatus: 'not_registered',
+        reminders: [1440, 60, 15],
+        isPublicDiscovered: true,
+        createdAt: now,
+        updatedAt: now,
+      }));
+      setPublicContests(contests);
+    } catch {
+      setPublicError(controller.signal.aborted
+        ? 'The contest feed took too long to respond. Use Refresh to retry.'
+        : 'The contest feed is unavailable. Use Refresh to retry.');
     } finally {
+      clearTimeout(timeout);
+      publicRequest.current = null;
       setPublicLoading(false);
     }
   };
@@ -207,6 +218,7 @@ export const ContestProvider: React.FC<{ children: React.ReactNode }> = ({ child
         publicContests,
         loading,
         publicLoading,
+        publicError,
         addContest,
         updateContest,
         deleteContest,

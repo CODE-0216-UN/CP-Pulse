@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { usePractice } from '../context/PracticeContext';
 import { ActivityType, AssistanceLevel, PracticeLog, ProblemStatus } from '../types';
@@ -25,7 +25,7 @@ const TOPICS = [
   'Other'
 ];
 
-export const PracticeView: React.FC = () => {
+export function PracticeView({ openLog, clearLogRoute }: { openLog: boolean; clearLogRoute: () => void }) {
   const { userProfile } = useAuth();
   const {
     logs,
@@ -67,6 +67,7 @@ export const PracticeView: React.FC = () => {
   const [sessionDate, setSessionDate] = useState(todayStr);
   const [notes, setNotes] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [customPresetInput, setCustomPresetInput] = useState('');
   const [showCustomPresetInput, setShowCustomPresetInput] = useState(false);
 
@@ -88,17 +89,8 @@ export const PracticeView: React.FC = () => {
     return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
-  const handleFinishTimer = (confirmedMins?: number) => {
-    const elapsedMins = finishTimer(confirmedMins);
-    setActiveMinutes(Math.max(1, elapsedMins));
-    setEditingLogId(null);
-    setProblemTitle('');
-    setProblemUrl('');
-    setNotes('');
-    setIsModalOpen(true);
-  };
-
-  const handleOpenAddModal = () => {
+  const handleOpenAddModal = useCallback(() => {
+    setSaveError('');
     setEditingLogId(null);
     setProblemTitle('');
     setProblemUrl('');
@@ -112,9 +104,22 @@ export const PracticeView: React.FC = () => {
     setSessionDate(todayStr);
     setNotes('');
     setIsModalOpen(true);
+  }, [todayStr]);
+
+  useEffect(() => {
+    if (!openLog) return;
+    handleOpenAddModal();
+    clearLogRoute();
+  }, [openLog, handleOpenAddModal, clearLogRoute]);
+
+  const handleFinishTimer = (confirmedMins?: number) => {
+    const elapsedMins = finishTimer(confirmedMins);
+    handleOpenAddModal();
+    setActiveMinutes(Math.max(1, elapsedMins));
   };
 
   const handleEditClick = (log: PracticeLog) => {
+    setSaveError('');
     setEditingLogId(log.id);
     setProblemTitle(log.problemTitle);
     setProblemUrl(log.problemUrl || '');
@@ -132,7 +137,11 @@ export const PracticeView: React.FC = () => {
 
   const handleSaveLog = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!problemTitle.trim()) return;
+    if (!problemTitle.trim()) {
+      setSaveError('Enter a problem title.');
+      return;
+    }
+    setSaveError('');
     setIsSaving(true);
 
     try {
@@ -167,7 +176,8 @@ export const PracticeView: React.FC = () => {
       }
       setIsModalOpen(false);
     } catch (err) {
-      console.error("Save log error:", err);
+      setSaveError('Could not save the session. Check your connection and try again.');
+      console.error('Save log error:', err);
     } finally {
       setIsSaving(false);
     }
@@ -274,7 +284,7 @@ export const PracticeView: React.FC = () => {
       )}
 
       {/* Sub Tabs: Timer / Calendar / Weekly Review */}
-      <div className="flex items-center gap-1.5 rounded-2xl border border-slate-800 bg-slate-900/80 p-1 self-start">
+      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-800 bg-slate-900/80 p-1 self-start">
         <button
           onClick={() => setActiveSubTab('timer')}
           className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
@@ -731,8 +741,8 @@ export const PracticeView: React.FC = () => {
       {/* Log Form Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-900 p-6 sm:p-8 shadow-2xl text-slate-100 animate-in fade-in zoom-in-95 max-h-[90vh] overflow-y-auto">
-            <h3 className="text-lg font-bold text-white">
+          <div className="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-900 p-6 sm:p-8 shadow-2xl text-slate-100 animate-in fade-in zoom-in-95 max-h-[90dvh] overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="practice-log-title">
+            <h3 id="practice-log-title" className="text-lg font-bold text-white">
               {editingLogId ? 'Edit Practice Log' : 'Save Practice Log'}
             </h3>
             <p className="text-xs text-slate-400">
@@ -741,12 +751,13 @@ export const PracticeView: React.FC = () => {
 
             <form onSubmit={handleSaveLog} className="mt-5 space-y-4">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
+                <label htmlFor="practice-problem-title" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">
                   Problem Title <span className="text-rose-400">*</span>
                 </label>
                 <input
                   type="text"
                   required
+                  id="practice-problem-title"
                   value={problemTitle}
                   onChange={(e) => setProblemTitle(e.target.value)}
                   placeholder="e.g. 1899A - Game with Integers"
@@ -911,6 +922,7 @@ export const PracticeView: React.FC = () => {
                 />
               </div>
 
+              {saveError && <p role="alert" className="text-sm text-rose-400">{saveError}</p>}
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
                 <button
                   type="button"
@@ -959,4 +971,4 @@ export const PracticeView: React.FC = () => {
       )}
     </div>
   );
-};
+}
