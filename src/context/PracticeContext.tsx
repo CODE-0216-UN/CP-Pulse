@@ -1,11 +1,10 @@
 import React, { createContext, useContext, useEffect, useState, useMemo, useRef } from 'react';
-import { collection, query, where, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { useAuth } from './AuthContext';
 import { PracticeLog, StreakStats, TimerState, WeeklyReviewStats } from '../types';
 import { calculateStreaks, calculateWeeklyReview, getLocalDateString, normalizeProblemIdentifier, getMondayOfWeek } from '../lib/streakEngine';
 import { DEMO_PRACTICE_LOGS } from '../lib/demoData';
 import { apiFetch } from '../lib/apiClient';
+import { watchSavedData, changeSavedData, refreshSavedData } from '../lib/clientStorage';
 
 interface PracticeContextType {
   logs: PracticeLog[];
@@ -147,30 +146,15 @@ export const PracticeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       return;
     }
 
+    setLogs([]);
     setLoading(true);
-    const logsQuery = query(
-      collection(db, 'practiceLogs'),
-      where('userId', '==', user.uid)
-    );
-
-    const unsubscribe = onSnapshot(
-      logsQuery,
-      (snapshot) => {
-        const items: PracticeLog[] = [];
-        snapshot.forEach((docSnap) => {
-          items.push(docSnap.data() as PracticeLog);
-        });
-        items.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
-        setLogs(items);
-        setLoading(false);
-      },
-      (error) => {
-        setLoading(false);
-        handleFirestoreError(error, OperationType.LIST, 'practiceLogs');
-      }
-    );
-
-    return () => unsubscribe();
+    return watchSavedData<PracticeLog[]>(user, 'practiceLogs', items => {
+      setLogs(items.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)));
+      setLoading(false);
+    }, error => {
+      console.warn('Could not load practiceLogs:', error);
+      setLoading(false);
+    });
   }, [user, isDemoMode]);
 
   // Recalculate streaks whenever logs or profile changes
@@ -265,6 +249,19 @@ export const PracticeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, [timer, currentSecondsRemaining]);
 
   // Practice Log CRUD
+  const reconcileSavedLog = async (account: NonNullable<typeof user>, logId: string, action: 'save' | 'delete') => {
+    const idToken = await account.getIdToken();
+    const response = await apiFetch('/api/practice-logs/reconcile', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${idToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, logId }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.success) {
+      throw new Error(data.error || `Could not reconcile practice log (HTTP ${response.status}).`);
+    }
+  };
+
   const addLog = async (logData: Omit<PracticeLog, 'id' | 'userId' | 'createdAt' | 'updatedAt' | 'timestamp'>): Promise<string> => {
     const logId = 'log_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
     const userId = user?.uid || (isDemoMode ? 'demo_user_101' : 'guest');
@@ -295,35 +292,11 @@ export const PracticeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     if (!user) throw new Error("Must be logged in to save practice logs.");
 
-    try {
-      const docRef = doc(db, 'practiceLogs', logId);
-      await setDoc(docRef, fullLog);
+    await changeSavedData(user, 'practiceLogs', logId, 'POST', fullLog);
 
-      // Reconcile manual log with solvedProblems backend collection (check HTTP response)
-      try {
-        const idToken = await user.getIdToken();
-        const res = await apiFetch('/api/practice-logs/reconcile', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${idToken}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ action: 'save', logId })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.success) {
-          console.error("Reconciliation error:", data.error || `HTTP ${res.status}`);
-          throw new Error(data.error || `Reconciliation failed with HTTP ${res.status}`);
-        }
-      } catch (recErr: any) {
-        console.error("Manual log reconciliation failed:", recErr.message);
-        throw recErr;
-      }
+    await reconcileSavedLog(user, logId, 'save');
 
-      return logId;
-    } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, `practiceLogs/${logId}`);
-    }
+    return logId;
   };
 
   const updateLog = async (id: string, updates: Partial<PracticeLog>) => {
@@ -334,41 +307,17 @@ export const PracticeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     if (!user) return;
 
-    try {
-      const docRef = doc(db, 'practiceLogs', id);
-      const mergedUpdates: any = cleanFirestorePayload({
-        ...updates,
-        updatedAt: new Date().toISOString()
-      });
+    const mergedUpdates: any = cleanFirestorePayload({
+      ...updates,
+      updatedAt: new Date().toISOString()
+    });
 
-      if (updates.platform && updates.problemTitle) {
-        mergedUpdates.problemIdentifier = normalizeProblemIdentifier(updates.platform, updates.problemTitle, updates.problemIdentifier);
-      }
-      await setDoc(docRef, mergedUpdates, { merge: true });
-
-      // Reconcile manual log update with solvedProblems backend collection (check HTTP response)
-      try {
-        const idToken = await user.getIdToken();
-        const res = await apiFetch('/api/practice-logs/reconcile', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${idToken}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({ action: 'save', logId: id })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.success) {
-          console.error("Update reconciliation error:", data.error || `HTTP ${res.status}`);
-          throw new Error(data.error || `Update reconciliation failed with HTTP ${res.status}`);
-        }
-      } catch (recErr: any) {
-        console.error("Manual log update reconciliation failed:", recErr.message);
-        throw recErr;
-      }
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `practiceLogs/${id}`);
+    if (updates.platform && updates.problemTitle) {
+      mergedUpdates.problemIdentifier = normalizeProblemIdentifier(updates.platform, updates.problemTitle, updates.problemIdentifier);
     }
+    await changeSavedData(user, 'practiceLogs', id, 'PUT', mergedUpdates);
+
+    await reconcileSavedLog(user, id, 'save');
   };
 
   const deleteLog = async (id: string) => {
@@ -379,37 +328,8 @@ export const PracticeProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
     if (!user) return;
 
-    try {
-      // Reconcile manual log deletion with backend collection first (verifies stored log)
-      try {
-        const idToken = await user.getIdToken();
-        const res = await apiFetch('/api/practice-logs/reconcile', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${idToken}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            action: 'delete',
-            logId: id
-          })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data.success) {
-          console.error("Delete reconciliation error:", data.error || `HTTP ${res.status}`);
-          throw new Error(data.error || `Delete reconciliation failed with HTTP ${res.status}`);
-        }
-      } catch (recErr: any) {
-        console.error("Manual log deletion reconciliation failed:", recErr.message);
-        throw recErr;
-      }
-
-      // Ensure local/client doc is cleaned up
-      const docRef = doc(db, 'practiceLogs', id);
-      await deleteDoc(docRef).catch(() => {});
-    } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `practiceLogs/${id}`);
-    }
+    await reconcileSavedLog(user, id, 'delete');
+    refreshSavedData('practiceLogs');
   };
 
   const getWeeklyReview = (weekMonday?: string): WeeklyReviewStats => {

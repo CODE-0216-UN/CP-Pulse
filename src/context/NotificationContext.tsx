@@ -1,10 +1,10 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { collection, query, where, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firestore';
-import { db, getFcmToken, handleFirestoreError, OperationType } from '../lib/firebase';
+import { getFcmToken } from '../lib/firebase';
 import { useAuth } from './AuthContext';
 import { NotificationItem } from '../types';
 import { DEMO_NOTIFICATIONS } from '../lib/demoData';
 import { apiFetch } from '../lib/apiClient';
+import { watchSavedData, changeSavedData } from '../lib/clientStorage';
 
 export interface NotificationConfigStatus {
   serviceAccountConfigured: boolean;
@@ -69,7 +69,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       .catch(() => {});
   }, []);
 
-  // 2. Load in-app notifications from Firestore
+  // 2. Load in-app notifications
   useEffect(() => {
     if (isDemoMode) {
       setNotifications(DEMO_NOTIFICATIONS);
@@ -83,26 +83,15 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       return;
     }
 
+    setNotifications([]);
     setLoading(true);
-    const notifQuery = query(
-      collection(db, 'notifications'),
-      where('userId', '==', user.uid)
-    );
-
-    const unsubscribe = onSnapshot(notifQuery, (snapshot) => {
-      const items: NotificationItem[] = [];
-      snapshot.forEach((snap) => {
-        items.push(snap.data() as NotificationItem);
-      });
-      items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-      setNotifications(items);
+    return watchSavedData<NotificationItem[]>(user, 'notifications', items => {
+      setNotifications(items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()));
       setLoading(false);
-    }, (err) => {
+    }, error => {
+      console.warn('Could not load notifications:', error);
       setLoading(false);
-      handleFirestoreError(err, OperationType.LIST, 'notifications');
     });
-
-    return () => unsubscribe();
   }, [user, isDemoMode]);
 
   // 3. Automatic token registration on login if permission is already granted and VAPID key is configured
@@ -328,7 +317,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
     if (!user) return;
     try {
-      await setDoc(doc(db, 'notifications', id), { read: true }, { merge: true });
+      await changeSavedData(user, 'notifications', id, 'PUT');
     } catch (e) {
       console.warn("Could not mark notification read:", e);
     }
@@ -340,10 +329,8 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
       return;
     }
     if (!user) return;
-    for (const n of notifications) {
-      if (!n.read) {
-        markAsRead(n.id);
-      }
+    for (const notification of notifications) {
+      if (!notification.read) await markAsRead(notification.id);
     }
   };
 
@@ -354,7 +341,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }
     if (!user) return;
     try {
-      await deleteDoc(doc(db, 'notifications', id));
+      await changeSavedData(user, 'notifications', id, 'DELETE');
     } catch (e) {
       console.warn("Could not delete notification:", e);
     }
