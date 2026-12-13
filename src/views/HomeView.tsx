@@ -1,5 +1,5 @@
 import React from 'react';
-import { CalendarDays, ChevronRight, Clock3, Code2, Flame, Play, Plus, Target, Trophy } from 'lucide-react';
+import { CalendarDays, Check, ChevronRight, Clock3, Code2, Flame, Play, Plus, Target, Trophy } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useContests } from '../context/ContestContext';
 import { usePractice } from '../context/PracticeContext';
@@ -41,18 +41,20 @@ export function HomeView({ onNavigate, onLogPractice }: DashboardProps) {
   return <div className="pulse-dashboard">
     <div className="pulse-page-intro">
       <div><p className="pulse-date"><CalendarDays size={15} />{dateLabel}</p><h1>{name ? `Welcome, ${name}` : 'Today'}</h1></div>
-      <button type="button" className="pulse-button pulse-secondary" onClick={onLogPractice}><Plus size={18} /> Log practice</button>
     </div>
     <div className="pulse-top-grid">
       <section className="pulse-hero" aria-labelledby="today-practice">
         <div className="pulse-hero-content">
-          <div className="pulse-hero-label"><span className="pulse-hero-icon"><Play size={17} fill="currentColor" /></span> Today’s practice</div>
-          <h2 id="today-practice">{dailyGoalComplete ? 'Daily goal complete.' : 'Make time to solve.'}</h2>
-          <p>{dailyGoalComplete ? `${formatDuration(streaks.todayMinutes)} practiced today across ${streaks.todayLogsCount} ${streaks.todayLogsCount === 1 ? 'log' : 'logs'}.` : 'Log a session and at least 5 minutes to keep your streak going.'}</p>
-          <button type="button" className="pulse-button pulse-primary" onClick={() => {
-            if (!activeTimer) startTimer();
-            onNavigate('practice');
-          }}><Play size={16} fill="currentColor" /> {activeTimer ? 'Open timer' : 'Start practice'}</button>
+          <div className="pulse-hero-label"><span className="pulse-hero-icon">{dailyGoalComplete ? <Check size={16} /> : <Clock3 size={16} />}</span> Today’s practice</div>
+          <h2 id="today-practice">{dailyGoalComplete ? 'Daily goal complete' : 'Build your streak'}</h2>
+          <p>{dailyGoalComplete ? `${formatDuration(streaks.todayMinutes)} logged today` : 'Log a session of at least 5 minutes.'}</p>
+          <div className="pulse-hero-actions">
+            <button type="button" className="pulse-button pulse-primary" onClick={() => {
+              if (!activeTimer) startTimer();
+              onNavigate('practice');
+            }}><Play size={15} fill="currentColor" /> {activeTimer ? 'Open timer' : 'Start practice'}</button>
+            <button type="button" className="pulse-button pulse-hero-secondary" onClick={onLogPractice}><Plus size={18} /> Log practice</button>
+          </div>
         </div>
         <div className="pulse-hero-art" aria-hidden="true" />
       </section>
@@ -98,7 +100,7 @@ export function HomeView({ onNavigate, onLogPractice }: DashboardProps) {
         {contestsLoading ? <p className="pulse-status">Loading your contests…</p> : nextUpcomingContest ? <>
           <p className="pulse-contest-platform">{nextUpcomingContest.platform}</p>
           <h3>{nextUpcomingContest.name}</h3>
-          <p className="pulse-status">{nextDate} · {formatDuration(nextUpcomingContest.durationMinutes)}</p>
+          <p className="pulse-status pulse-contest-time"><CalendarDays size={15} /> {nextDate} · {formatDuration(nextUpcomingContest.durationMinutes)}</p>
         </> : <p className="pulse-status">No upcoming contests saved.</p>}
         <button type="button" className="pulse-button pulse-secondary" onClick={() => onNavigate('contests')}>{nextUpcomingContest ? 'View contests' : 'Find contests'} <ChevronRight size={16} /></button>
       </section>

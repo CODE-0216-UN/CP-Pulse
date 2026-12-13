@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { PageHeading } from '../components/SectionControls';
 import { useNotifications } from '../context/NotificationContext';
 import { usePractice } from '../context/PracticeContext';
 import { useContests } from '../context/ContestContext';
@@ -11,7 +12,7 @@ import { LinkedAccountsSection} from '../components/LinkedAccountsSection';
 import { LinkedAccount } from '../types';
 import { apiFetch } from '../lib/apiClient';
 import {
-  User, Bell, Clock, Globe, Shield, Download, Trash2, Check,
+  User, Bell, Clock, Globe, Shield, Download, Trash2, Check, ChevronDown,
   AlertCircle, ExternalLink, Code2, Share2, Layers, KeyRound, Lock, Info, Trophy, School, RefreshCw, Copy
 } from 'lucide-react';
 
@@ -30,7 +31,14 @@ const COMMON_TIMEZONES = [
   'UTC'
 ];
 
-export const ProfileView: React.FC = () => {
+function SettingsSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return <details className="pulse-settings-section">
+    <summary>{title}<ChevronDown size={18} aria-hidden="true" /></summary>
+    <div className="pulse-settings-body">{children}</div>
+  </details>;
+}
+
+export const ProfileView: React.FC<{ actions?: React.ReactNode }> = ({ actions }) => {
   const {
     user,
     userProfile,
@@ -388,29 +396,25 @@ export const ProfileView: React.FC = () => {
     }
   };
 
+  const initials = (userProfile?.displayName || userProfile?.username || 'CP').match(/[\p{L}\p{N}]+/gu)?.slice(0, 2).map(word => word[0]).join('').toUpperCase() || 'CP';
+
   return (
-    <div className="space-y-6 max-w-3xl mx-auto pb-20">
-      {/* Header Profile Card */}
-      <div className="rounded-3xl border border-slate-800 bg-gradient-to-b from-slate-850 to-slate-900 p-6 sm:p-8 shadow-xl">
+    <div className="pulse-section pulse-profile">
+      <PageHeading title="Profile" actions={actions} />
+      <div className="pulse-panel pulse-profile-card">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
-            <img
-              src={userProfile?.avatarUrl || `https://api.dicebear.com/7.x/bottts/svg?seed=${userProfile?.username || 'user'}`}
-              alt="Avatar"
-              className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl object-cover ring-2 ring-emerald-500/40 shadow-lg"
-            />
+            <span className="pulse-profile-avatar" aria-hidden="true">
+              {initials}
+              {userProfile?.avatarUrl && <img key={userProfile.avatarUrl} src={userProfile.avatarUrl} alt="" onError={event => { event.currentTarget.hidden = true; }} />}
+            </span>
             <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="pulse-block-title">
                   {userProfile?.displayName || 'Competitive Programmer'}
                 </h2>
-                {isDemoMode && (
-                  <span className="rounded-md bg-amber-500/20 px-2 py-0.5 text-xs font-semibold text-amber-300 border border-amber-500/30">
-                    Demo Mode
-                  </span>
-                )}
               </div>
-              <span className="text-xs text-slate-400">@{userProfile?.username}</span>
+              <span className="pulse-status">@{userProfile?.username}</span>
 
               {userProfile?.codeforcesHandle && (
                 <div className="mt-1 flex items-center gap-1.5 text-xs text-emerald-400">
@@ -428,30 +432,10 @@ export const ProfileView: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {isDemoMode ? (
-              <button
-                onClick={() => toggleDemoMode(false)}
-                className="rounded-xl bg-amber-600 hover:bg-amber-500 px-4 py-2 text-xs font-bold text-white shadow-xs transition active:scale-95"
-              >
-                Exit Demo Mode
-              </button>
-            ) : (
-              <button
-                onClick={() => toggleDemoMode(true)}
-                className="rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-750 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:text-white transition"
-              >
-                Try Demo Mode
-              </button>
-            )}
-
-            <button
-              onClick={signOutUser}
-              className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 transition"
-            >
-              Sign Out
-            </button>
-          </div>
+          {!isDemoMode && <div className="flex gap-2 flex-wrap">
+            <button type="button" className="pulse-button pulse-secondary" onClick={() => toggleDemoMode(true)}>Try demo</button>
+            <button type="button" className="pulse-button pulse-secondary" onClick={signOutUser}>Sign Out</button>
+          </div>}
         </div>
       </div>
 
@@ -463,7 +447,7 @@ export const ProfileView: React.FC = () => {
       )}
 
             {/* Level 0–999, CP Pulse Title, and 4 Competitive Ranks */}
-      <UserLevelRankCard userProfile={userProfile} />
+      <SettingsSection title="Level and rankings"><UserLevelRankCard userProfile={userProfile} /></SettingsSection>
 
       {/* Codeforces Account Ownership Challenge UI */}
       {user && !isDemoMode && userProfile?.codeforcesHandle && (
@@ -478,9 +462,12 @@ export const ProfileView: React.FC = () => {
       )}
 
       {/* Main Settings Form */}
-      <form onSubmit={handleSaveProfile} className="space-y-6">
+      <form onSubmit={handleSaveProfile} className="pulse-settings-form" onInvalid={event => {
+        if (event.target instanceof HTMLElement) event.target.closest('details')?.setAttribute('open', '');
+      }}>
         {/* Profile Settings */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
+        <SettingsSection title="Profile and timezone">
+        <div className="space-y-4">
           <h3 className="text-sm font-semibold text-white">Profile &amp; Timezone</h3>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -595,9 +582,11 @@ export const ProfileView: React.FC = () => {
             </p>
           </div>
         </div>
+        </SettingsSection>
 
         {/* Privacy & Visibility Settings */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
+        <SettingsSection title="Privacy and visibility">
+        <div className="space-y-4">
           <div className="flex items-center gap-2">
             <Shield className="w-4 h-4 text-emerald-400" />
             <h3 className="text-sm font-semibold text-white">Privacy &amp; Profile Visibility</h3>
@@ -674,8 +663,10 @@ export const ProfileView: React.FC = () => {
             </label>
           </div>
         </div>
+        </SettingsSection>
 
         {/* Optional Linked Accounts (LeetCode, AtCoder, CodeChef, VJudge, and other platforms) */}
+        <SettingsSection title="Linked accounts">
         <LinkedAccountsSection
           linkedAccounts={linkedAccounts}
           visibility={linkedAccountsVisibility}
@@ -698,9 +689,11 @@ export const ProfileView: React.FC = () => {
           }}
           onUpdateVisibility={(vis) => setLinkedAccountsVisibility(vis)}
         />
+        </SettingsSection>
 
         {/* Weekly Target Settings */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-3">
+        <SettingsSection title="Weekly goal">
+        <div className="space-y-3">
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-sm font-semibold text-white">Weekly Practice Target</h3>
@@ -729,9 +722,11 @@ export const ProfileView: React.FC = () => {
             Note: Goal changes take effect next Monday. Historical targets are preserved and do not rewrite past weeks.
           </p>
         </div>
+        </SettingsSection>
 
         {/* Notification & Background Alerts Settings */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
+        <SettingsSection title="Notifications and reminders">
+        <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800/80 pb-3">
             <div>
               <div className="flex items-center gap-2">
@@ -919,6 +914,7 @@ export const ProfileView: React.FC = () => {
             )}
           </div>
         </div>
+        </SettingsSection>
 
         {settingsError && <p role="alert" className="text-sm text-rose-400">{settingsError}</p>}
         <button
@@ -1157,8 +1153,8 @@ export const ProfileView: React.FC = () => {
       )}
 
       {/* Data Export & Account Deletion */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
-        <h3 className="text-sm font-semibold text-white">Data Portability &amp; Account</h3>
+      <SettingsSection title="Exports and account data">
+        <div className="space-y-4">
         <p className="text-xs text-slate-400">
           {isDemoMode ? 'Sign in to download your personal reports and backups.' : 'Download your activity as a PDF or export your account history as JSON.'}
         </p>
@@ -1193,6 +1189,8 @@ export const ProfileView: React.FC = () => {
             </button>
         </div>}
       </div>
+
+      </SettingsSection>
 
       {/* Delete Confirmation Modal */}
       {showDeleteConfirm && (

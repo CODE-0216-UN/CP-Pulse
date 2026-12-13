@@ -5,6 +5,7 @@ import { PLATFORMS, PLATFORMS_MAP, normalizePlatform } from '../lib/platformRegi
 import { PracticeLog, SolvedProblemRecord, SolvesDashboardStats } from '../types';
 import { ActivityHeatmap } from '../components/ActivityHeatmap';
 import { DashboardSkeleton } from '../components/Skeletons';
+import { PageHeading } from '../components/SectionControls';
 import { apiFetch } from '../lib/apiClient';
 import { getCanonicalProblemKey } from '../lib/canonicalProblem';
 import { getPresetDateBounds, getRelativeDateInTimezone } from '../lib/timezoneDates';
@@ -182,29 +183,13 @@ export const SolvesDashboardView: React.FC<{ onNavigate?: (tab: string) => void 
   }
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto pb-12 animate-in fade-in duration-200">
-      {/* Top Banner */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-3xl border border-slate-800 bg-slate-900/80 p-6 backdrop-blur-md">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            Solve progress
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1 max-w-xl">
-            Unique solved problems across your platforms.
-          </p>
-        </div>
-
-        <button
-          onClick={loadDashboardData}
-          disabled={loading}
-          className="flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-750 px-4 py-2.5 text-xs font-semibold text-slate-200 hover:text-white transition disabled:opacity-50 shrink-0 self-start sm:self-center"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-cyan-400' : ''}`} />
-          <span>Refresh Solves</span>
+    <div className="pulse-section pulse-solves">
+      <PageHeading title="Solve progress" description="Unique solves across your platforms." actions={
+        <button type="button" className="pulse-button pulse-secondary" onClick={loadDashboardData} disabled={loading} aria-label="Refresh Solves">
+          <RefreshCw size={17} className={loading ? 'animate-spin' : undefined} /> Refresh
         </button>
-      </div>
+      } />
 
-      {/* Loading Skeleton */}
       {loading && !stats && <DashboardSkeleton />}
 
       {/* Error state */}
