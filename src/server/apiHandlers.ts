@@ -35,6 +35,7 @@ import { switchCodeforcesHandle } from './handleSwitchService';
 import { recalculateAllUserRanks } from './rankingService';
 import { generateUserJsonBackup, generateUserPdfReport } from './exportService';
 
+import { handleClientStorage } from './clientStorage';
 import { migrateCanonicalProblemIds } from './migrationService';
 
 function parseRequestBody(req: IncomingMessage): Promise<any> {
@@ -105,6 +106,11 @@ export function handleApiRequest(req: IncomingMessage, res: ServerResponse): boo
   if (req.method === 'OPTIONS') {
     res.statusCode = 204;
     res.end();
+    return true;
+  }
+
+  if (pathname.startsWith('/api/storage/')) {
+    void handleClientStorage(req, res, pathname, () => parseRequestBody(req));
     return true;
   }
 

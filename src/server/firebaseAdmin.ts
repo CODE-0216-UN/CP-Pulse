@@ -5,6 +5,7 @@ import { getMessaging, type Messaging } from 'firebase-admin/messaging';
 import type { Request } from 'express';
 import fs from 'fs';
 import path from 'path';
+import { MongoDocumentStore } from './mongoDocumentStore';
 
 let isConfigured = false;
 let serviceAccountKeyObj: any = null;
@@ -67,14 +68,25 @@ try {
 
 export const adminApp: App = app;
 export const adminAuth: Auth = getAuth(adminApp);
-export const adminDb: Firestore = firestoreDatabaseId && firestoreDatabaseId !== '(default)'
+export const firestoreDb: Firestore = firestoreDatabaseId && firestoreDatabaseId !== '(default)'
   ? getFirestore(adminApp, firestoreDatabaseId)
   : getFirestore(adminApp);
 try {
-  adminDb.settings({ ignoreUndefinedProperties: true });
+  firestoreDb.settings({ ignoreUndefinedProperties: true });
 } catch (e) {
   // In case settings were already applied
 }
+const useMongo = process.env.CP_PULSE_DATABASE === 'mongodb';
+const mongoUri = process.env.MONGODB_URI;
+const mongoDatabase = process.env.MONGODB_DATABASE;
+if (useMongo && (!mongoUri || !mongoDatabase)) {
+  throw new Error('MongoDB requires MONGODB_URI and MONGODB_DATABASE');
+}
+export const mongoDb = useMongo ? new MongoDocumentStore(mongoUri!, mongoDatabase!) : null;
+
+// The Mongo-backed store implements the Firestore methods used by the existing services.
+export const adminDb = mongoDb ? mongoDb as unknown as Firestore : firestoreDb;
+
 export const adminMessaging: Messaging = getMessaging(adminApp);
 
 export function isServiceAccountConfigured(): boolean {
@@ -87,6 +99,7 @@ export function getFirebaseAdminConfigInfo() {
   return {
     projectId,
     firestoreDatabaseId,
+    databaseProvider: useMongo ? 'mongodb' : 'firestore',
     serviceAccountConfigured: hasServiceAccount,
     fcmConfigured: hasServiceAccount && !!vapidKey,
     vapidKeyConfigured: !!vapidKey,
@@ -97,7 +110,7 @@ export function getFirebaseAdminConfigInfo() {
 /**
  * Verifies Bearer ID token from request header
  */
-export async function authenticateRequest(req: Request): Promise<{ uid: string; email?: string } | null> {
+export async function authenticateRequest(req: Request, reportStorageError = false): Promise<{ uid: string; email?: string } | null> {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return null;
@@ -118,24 +131,15 @@ export async function authenticateRequest(req: Request): Promise<{ uid: string; 
     return uid ? { uid } : null;
   }
 
+  const decoded = await adminAuth.verifyIdToken(token, true).catch(() => null);
+  if (!decoded) return null;
   try {
-    // Check revocation
-    const decoded = await adminAuth.verifyIdToken(token, true);
-
-    // Also check database sessionsRevokedAt if present
     const userDoc = await adminDb.collection('users').doc(decoded.uid).get();
-    if (userDoc.exists) {
-      const data = userDoc.data();
-      if (data?.sessionsRevokedAt) {
-        const authTimeMs = (decoded.auth_time || 0) * 1000;
-        if (authTimeMs < data.sessionsRevokedAt) {
-          return null; // Session revoked
-        }
-      }
-    }
-
-    return { uid: decoded.uid, email: decoded.email };
-  } catch (err) {
+    const sessionsRevokedAt = userDoc.data()?.sessionsRevokedAt;
+    if (sessionsRevokedAt && (decoded.auth_time || 0) * 1000 < sessionsRevokedAt) return null;
+  } catch (error) {
+    if (reportStorageError) throw error;
     return null;
   }
+  return { uid: decoded.uid, email: decoded.email };
 }
