@@ -65,14 +65,11 @@ function MainAppContent() {
           {tab === 'practice' && <PracticeView openLog={logPractice} clearLogRoute={clearLogRoute} />}
           {tab === 'contests' && <ContestsView />}
           {tab === 'friends' && <FriendsView />}
-          {tab === 'profile' && <>
-            <div className="pulse-profile-actions">
-              <button type="button" className="pulse-button pulse-secondary" onClick={() => navigate('friends')}><UsersRound size={18} /> Friends &amp; leaderboard</button>
-              <button type="button" className="pulse-button pulse-secondary" onClick={() => setShowAbout(true)}><Info size={18} /> About CP Pulse</button>
-              <PWAInstallButton />
-            </div>
-            <ProfileView />
-          </>}
+          {tab === 'profile' && <ProfileView actions={<>
+            <button type="button" className="pulse-button pulse-secondary" onClick={() => navigate('friends')} aria-label="Friends & leaderboard"><UsersRound size={18} /> Friends</button>
+            <button type="button" className="pulse-button pulse-secondary" onClick={() => setShowAbout(true)} aria-label="About CP Pulse"><Info size={18} /> About</button>
+            <PWAInstallButton />
+          </>} />}
         </React.Suspense>
       </main>
     </div>
