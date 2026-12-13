@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useContests } from '../context/ContestContext';
+import { PageHeading, SegmentedControl } from '../components/SectionControls';
 import { Contest, ContestRegistrationStatus } from '../types';
 import { Trophy, Plus, ExternalLink, Clock, Calendar, Check, AlertCircle, RefreshCw, BookmarkPlus, Trash2, Edit2, Info, Compass } from 'lucide-react';
 
@@ -179,70 +180,22 @@ export const ContestsView: React.FC = () => {
   });
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto pb-16">
-      {/* View Switcher & Action */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-1.5 rounded-2xl border border-slate-800 bg-slate-900/80 p-1 self-start">
-          <button
-            onClick={() => setActiveTab('my_contests')}
-            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-              activeTab === 'my_contests'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Trophy className="w-3.5 h-3.5" />
-            <span>My Contests ({myContests.length})</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('discovery')}
-            className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-              activeTab === 'discovery'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Compass className="w-3.5 h-3.5" />
-            <span>Contest Discovery</span>
-          </button>
-        </div>
-
-        <button
-          onClick={handleOpenAddModal}
-          className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-xs font-bold text-white shadow-md transition active:scale-95 self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Custom Contest</span>
-        </button>
-      </div>
-
-      {/* Crucial Disclaimer Banner */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-4 text-xs text-slate-400 flex items-start gap-3">
-        <Info className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-        <p className="leading-relaxed">
-          <strong className="text-white">Personal Tracking Notice:</strong> Marking a contest as &ldquo;Registered&rdquo; in CP Pulse is a personal reminder mark to prevent forgetting. It does not automatically register your account on Codeforces or AtCoder. All contest times are converted to your device timezone (<code className="text-emerald-400 font-semibold">{userTimezone}</code>).
-        </p>
-      </div>
+    <div className="pulse-section pulse-contests">
+      <PageHeading title="Contests" description={`Contest times in ${userTimezone}.`} actions={
+        <button type="button" className="pulse-button pulse-secondary" onClick={handleOpenAddModal} aria-label="Add Custom Contest"><Plus size={18} /> Add contest</button>
+      } />
+      <SegmentedControl label="Contest views" value={activeTab} onChange={setActiveTab} options={[
+        { id: 'my_contests', label: `My contests (${myContests.length})` },
+        { id: 'discovery', label: 'Discover', accessibleLabel: 'Contest Discovery' },
+      ]} />
 
       {/* Tab 1: My Contests */}
       {activeTab === 'my_contests' && (
         <div className="space-y-4">
-          {/* Sub-filter: Upcoming / Ongoing / Past */}
-          <div className="flex items-center gap-2 border-b border-slate-800 pb-3">
-            {(['upcoming', 'ongoing', 'past'] as const).map((period) => (
-              <button
-                key={period}
-                onClick={() => setFilterPeriod(period)}
-                className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold capitalize transition ${
-                  filterPeriod === period
-                    ? 'bg-slate-800 text-white border border-slate-700'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {period}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl label="Contest period" value={filterPeriod} onChange={setFilterPeriod} options={[
+            { id: 'upcoming', label: 'Upcoming' }, { id: 'ongoing', label: 'Ongoing' }, { id: 'past', label: 'Past' },
+          ]} />
+          <p className="pulse-note"><Info size={15} /> Register on the contest site. Status here is for your tracking.</p>
 
           {loading ? (
             <div className="rounded-2xl border border-slate-800 bg-slate-900/40 p-8 text-center text-xs text-slate-400">
@@ -402,9 +355,7 @@ export const ContestsView: React.FC = () => {
           <div className="flex items-center justify-between pb-2 border-b border-slate-800">
             <div>
               <h3 className="text-sm font-semibold text-white">Upcoming Public Rounds</h3>
-              <p className="text-xs text-slate-400">
-                Official contests fetched from Codeforces API with local cache. Tap &ldquo;Add to My Contests&rdquo; to track.
-              </p>
+              <p className="text-xs text-slate-400">Official Codeforces rounds</p>
             </div>
             <button
               onClick={refreshPublicContests}
@@ -505,7 +456,7 @@ export const ContestsView: React.FC = () => {
               {editingContestId ? 'Edit Tracked Contest' : 'Add Custom Contest'}
             </h3>
             <p className="text-xs text-slate-400">
-              Add any university, local, or platform round to your personal schedule.
+              Save a round to your personal schedule.
             </p>
 
             <form onSubmit={handleSaveContest} className="mt-5 space-y-4">

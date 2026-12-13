@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useFriends } from '../context/FriendsContext';
+import { PageHeading, SegmentedControl } from '../components/SectionControls';
 import { LeaderboardUser, UserSummary } from '../types';
 import { UserProfileModal } from '../components/UserProfileModal';
 import { CompareView } from './CompareView';
@@ -77,81 +78,18 @@ export const FriendsView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto pb-16">
-      {/* Top Nav Switcher */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-1 rounded-2xl border border-slate-800 bg-slate-900/80 p-1 self-start flex-wrap">
-          <button
-            onClick={() => setActiveTab('leaderboard')}
-            className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-              activeTab === 'leaderboard'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Trophy className="w-3.5 h-3.5" />
-            <span>Leaderboard</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('friends')}
-            className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-              activeTab === 'friends'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>Friends ({friends.length})</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('compare')}
-            className={`flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-              activeTab === 'compare'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <BarChart3 className="w-3.5 h-3.5" />
-            <span>Compare</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('requests')}
-            className={`relative flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
-              activeTab === 'requests'
-                ? 'bg-emerald-600 text-white shadow-xs'
-                : 'text-slate-400 hover:text-white'
-            }`}
-          >
-            <UserPlus className="w-3.5 h-3.5" />
-            <span>Requests</span>
-            {pendingIncomingRequests.length > 0 && (
-              <span className="flex h-4 min-w-4 items-center justify-center rounded-full bg-emerald-500 px-1 text-[10px] font-bold text-white">
-                {pendingIncomingRequests.length}
-              </span>
-            )}
-          </button>
-          <button
-            onClick={() => setActiveTab('blocked')}
-            className={`flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
-              activeTab === 'blocked'
-                ? 'bg-slate-800 text-white shadow-xs'
-                : 'text-slate-500 hover:text-slate-300'
-            }`}
-          >
-            <Ban className="w-3.5 h-3.5" />
-            <span>Blocked ({blockedUsers.length})</span>
-          </button>
-        </div>
-
-        {/* Copy Invite Link */}
-        <button
-          onClick={handleCopyInvite}
-          className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:text-white transition active:scale-95 self-start sm:self-auto"
-        >
-          {copiedLink ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-emerald-400" />}
-          <span>{copiedLink ? 'Link Copied!' : 'Copy Invite Link'}</span>
+    <div className="pulse-section pulse-friends">
+      <PageHeading title="Friends" description="Compare practice and solves with friends." actions={
+        <button type="button" className="pulse-button pulse-secondary" onClick={handleCopyInvite} aria-label={copiedLink ? 'Link Copied!' : 'Copy Invite Link'}>
+          {copiedLink ? <Check size={17} /> : <Copy size={17} />} {copiedLink ? 'Copied' : 'Invite link'}
         </button>
-      </div>
+      } />
+      <SegmentedControl label="Friends views" value={activeTab} onChange={setActiveTab} options={[
+        { id: 'leaderboard', label: 'Leaderboard' }, { id: 'friends', label: `Friends (${friends.length})` },
+        { id: 'compare', label: 'Compare' },
+        { id: 'requests', label: pendingIncomingRequests.length ? `Requests (${pendingIncomingRequests.length})` : 'Requests' },
+        { id: 'blocked', label: `Blocked (${blockedUsers.length})` },
+      ]} />
 
       {copyFailed && <p role="alert" className="text-sm text-rose-400">Clipboard access is unavailable. Allow it and try again.</p>}
 
@@ -207,12 +145,12 @@ export const FriendsView: React.FC = () => {
               <Info className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
               <div className="leading-relaxed">
                 <p>
-                  <strong className="text-white">Shared Leaderboard Timezone: Asia/Dhaka.</strong> Server-calculated scores guarantee all friends compete within identical calendar boundaries. Equal scores share equal ranks.
+                  <strong className="text-white">Leaderboard timezone</strong> Asia/Dhaka. Equal scores share a rank.
                 </p>
                 <p className="mt-1 text-[11px] text-slate-500">
                   {rankBy === 'consistency'
-                    ? 'Label: Recorded practice (self-reported). Max 1 qualifying day per calendar date.'
-                    : 'Label: Manually logged solves (unverified). Deduplicated by normalized problem ID.'}
+                    ? 'One qualifying practice day per calendar date.'
+                    : 'Each manually logged problem counts once.'}
                 </p>
               </div>
             </div>

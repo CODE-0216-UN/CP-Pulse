@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { usePractice } from '../context/PracticeContext';
+import { PageHeading, SegmentedControl } from '../components/SectionControls';
 import { ActivityType, AssistanceLevel, PracticeLog, ProblemStatus } from '../types';
 import { getLocalDateString, getPreviousDayString, getNextDayString, parseDateString } from '../lib/streakEngine';
 import {
@@ -247,7 +248,10 @@ export function PracticeView({ openLog, clearLogRoute }: { openLog: boolean; cle
   const weeklyReview = getWeeklyReview();
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto pb-16">
+    <div className="pulse-section pulse-practice">
+      <PageHeading title="Practice" description="Focus, log a session, and review your activity." actions={
+        <button type="button" className="pulse-button pulse-secondary" onClick={handleOpenAddModal}><Plus size={18} /> Log session</button>
+      } />
       {/* Uncertain elapsed time alert (if browser was suspended/away) */}
       {uncertainElapsed !== null && (
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-in fade-in">
@@ -283,61 +287,24 @@ export function PracticeView({ openLog, clearLogRoute }: { openLog: boolean; cle
         </div>
       )}
 
-      {/* Sub Tabs: Timer / Calendar / Weekly Review */}
-      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-800 bg-slate-900/80 p-1 self-start">
-        <button
-          onClick={() => setActiveSubTab('timer')}
-          className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-            activeSubTab === 'timer'
-              ? 'bg-emerald-600 text-white shadow-xs'
-              : 'text-slate-400 hover:text-white'
-          }`}
-        >
-          <Clock className="w-3.5 h-3.5" />
-          <span>Practice Timer &amp; Logs</span>
-        </button>
-        <button
-          onClick={() => setActiveSubTab('calendar')}
-          className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-            activeSubTab === 'calendar'
-              ? 'bg-emerald-600 text-white shadow-xs'
-              : 'text-slate-400 hover:text-white'
-          }`}
-        >
-          <Calendar className="w-3.5 h-3.5" />
-          <span>Practice Calendar</span>
-        </button>
-        <button
-          onClick={() => setActiveSubTab('review')}
-          className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition ${
-            activeSubTab === 'review'
-              ? 'bg-emerald-600 text-white shadow-xs'
-              : 'text-slate-400 hover:text-white'
-          }`}
-        >
-          <BookOpen className="w-3.5 h-3.5" />
-          <span>Weekly Review</span>
-        </button>
-      </div>
+      <SegmentedControl label="Practice views" value={activeSubTab} onChange={setActiveSubTab} options={[
+        { id: 'timer', label: 'Timer', accessibleLabel: 'Practice Timer & Logs' },
+        { id: 'calendar', label: 'Calendar', accessibleLabel: 'Practice Calendar' },
+        { id: 'review', label: 'Weekly review', accessibleLabel: 'Weekly Review' },
+      ]} />
 
       {/* TAB 1: PRACTICE TIMER & LOGS */}
       {activeSubTab === 'timer' && (
         <div className="space-y-6">
           {/* Practice Timer Card */}
-          <div className="rounded-3xl border border-slate-800 bg-gradient-to-b from-slate-850 to-slate-900 p-6 sm:p-8 shadow-xl">
+          <div className="pulse-panel pulse-timer">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-2 w-2 rounded-full bg-emerald-400"></span>
-                  <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Active Practice Timer</span>
-                </div>
-                <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">Focus &amp; Log Active Minutes</h2>
-                <p className="text-xs text-slate-400 max-w-md">
-                  State is scoped to your account. Timestamps survive refreshes and backgrounding; uncertain paused time is strictly verified.
-                </p>
+                <h2 className="pulse-block-title">Focus timer</h2>
+                <p className="pulse-status">Choose a duration, then start a session.</p>
 
                 {/* Presets */}
-                <div className="flex items-center gap-2 pt-2">
+                <div className="pulse-presets">
                   {[5, 15, 25].map((m) => (
                     <button
                       key={m}
@@ -388,12 +355,12 @@ export function PracticeView({ openLog, clearLogRoute }: { openLog: boolean; cle
               </div>
 
               {/* Clock Display & Actions */}
-              <div className="flex flex-col items-center justify-center p-4 rounded-2xl border border-slate-800 bg-slate-900/80 shrink-0 min-w-[200px]">
-                <span className="text-4xl sm:text-5xl font-mono font-bold tracking-tight text-white">
+              <div className="pulse-timer-display">
+                <span className="pulse-timer-digits">
                   {formatTime(timerSecondsRemaining)}
                 </span>
                 <span className="text-[11px] text-slate-500 mt-1">
-                  Elapsed: {timerElapsedMinutes} mins recorded
+                  {timerElapsedMinutes} min practiced
                 </span>
 
                 <div className="flex items-center gap-2 mt-4">
@@ -438,12 +405,7 @@ export function PracticeView({ openLog, clearLogRoute }: { openLog: boolean; cle
 
           {/* Header for Practice Logs & Actions */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
-            <div>
-              <h3 className="text-lg font-bold text-white">Practice Log History</h3>
-              <p className="text-xs text-slate-400">
-                Qualifying day requires ≥5 active minutes &amp; ≥1 saved log. Solved status not mandatory.
-              </p>
-            </div>
+            <h3 className="pulse-block-title">Practice Log History</h3>
 
             <button
               onClick={handleOpenAddModal}
@@ -462,6 +424,7 @@ export function PracticeView({ openLog, clearLogRoute }: { openLog: boolean; cle
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label="Search practice logs"
                 placeholder="Search problems, topics, notes..."
                 className="w-full rounded-xl border border-slate-800 bg-slate-900/60 pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none"
               />
@@ -469,6 +432,7 @@ export function PracticeView({ openLog, clearLogRoute }: { openLog: boolean; cle
 
             <div>
               <select
+                aria-label="Filter by status"
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
                 className="w-full rounded-xl border border-slate-800 bg-slate-900/60 px-3 py-2.5 text-xs text-slate-300 focus:border-emerald-500 focus:outline-none"
