@@ -23,10 +23,24 @@ export const LoginScreen: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [recoveryCodeInput, setRecoveryCodeInput] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [recoveryDownloaded, setRecoveryDownloaded] = useState(false);
   const [codesCopied, setCodesCopied] = useState(false);
   const [confirmedSavedCodes, setConfirmedSavedCodes] = useState(false);
+
+  const handleGoogleSignIn = async () => {
+    setErrorMessage(null);
+    setIsGoogleSubmitting(true);
+    try {
+      await signInWithGoogle();
+    } catch (error) {
+      const code = (error as { code?: string })?.code;
+      setErrorMessage(code === 'auth/popup-closed-by-user' ? 'The Google sign-in window was closed. Try again when ready.' : 'Google sign-in could not finish. Check your connection and try again.');
+    } finally {
+      setIsGoogleSubmitting(false);
+    }
+  };
 
   const handleUsernameAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,12 +73,16 @@ export const LoginScreen: React.FC = () => {
     }
   };
 
-  const handleCopyRecoveryCodes = () => {
+  const handleCopyRecoveryCodes = async () => {
     if (!generatedRecoveryCodes) return;
-    const text = generatedRecoveryCodes.join('\n');
-    navigator.clipboard?.writeText(text);
-    setCodesCopied(true);
-    setTimeout(() => setCodesCopied(false), 3000);
+    setErrorMessage(null);
+    try {
+      await navigator.clipboard.writeText(generatedRecoveryCodes.join('\n'));
+      setCodesCopied(true);
+      setTimeout(() => setCodesCopied(false), 3000);
+    } catch {
+      setErrorMessage('Clipboard access is unavailable. Download the codes instead.');
+    }
   };
 
   const handleDownloadRecoveryCodes = () => {
@@ -112,6 +130,7 @@ export const LoginScreen: React.FC = () => {
           </div>
 
           <div className="space-y-3">
+            {errorMessage && <p role="alert" className="text-sm text-rose-400">{errorMessage}</p>}
             <div className="flex gap-2">
               <button
                 type="button"
@@ -158,7 +177,7 @@ export const LoginScreen: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen flex flex-col justify-between bg-slate-900 text-slate-100 p-4 sm:p-6 lg:p-8">
+    <div className="pulse-login flex flex-col p-4 sm:p-6 lg:p-8">
       {/* Top bar */}
       <header className="flex items-center justify-between max-w-4xl mx-auto w-full py-2">
         <CPPulseLogo size="md" showText={true} />
@@ -166,30 +185,19 @@ export const LoginScreen: React.FC = () => {
       </header>
 
       {/* Main hero card */}
-      <main className="max-w-xl mx-auto w-full my-auto py-6 space-y-6">
-        <div className="text-center space-y-2">
-          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1 text-xs font-semibold text-emerald-400">
-            <Activity className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Competitive Programming Habit Tracker</span>
-          </div>
-
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight leading-tight">
-            Solve inconsistently? <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-indigo-400">
-              Never miss a contest or streak again.
-            </span>
-          </h1>
-
-          <p className="text-xs sm:text-sm text-slate-400 max-w-md mx-auto">
-            Persistent daily and weekly streaks, contest alerts, and private practice logs.
-          </p>
+      <main className="max-w-md mx-auto w-full my-auto py-5 space-y-4">
+        <div className="space-y-2">
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">Your CP workspace</h1>
+          <p className="text-sm sm:text-base text-slate-400">Track practice, solves, and upcoming contests.</p>
         </div>
 
         {/* Auth Box */}
         <div className="rounded-3xl border border-slate-800 bg-slate-850 p-6 sm:p-7 shadow-2xl space-y-5">
           {/* Google Sign In Option */}
           <button
-            onClick={() => signInWithGoogle()}
+            type="button"
+            disabled={isGoogleSubmitting || isSubmitting}
+            onClick={handleGoogleSignIn}
             className="flex w-full items-center justify-center gap-3 rounded-2xl bg-white hover:bg-slate-100 py-3 px-4 text-sm font-bold text-slate-900 shadow-md transition active:scale-98"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24">
@@ -198,7 +206,7 @@ export const LoginScreen: React.FC = () => {
               <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
               <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
             </svg>
-            <span>Continue with Google</span>
+            <span>{isGoogleSubmitting ? 'Opening Google…' : 'Continue with Google'}</span>
           </button>
 
           <div className="relative flex items-center justify-center">
@@ -240,7 +248,7 @@ export const LoginScreen: React.FC = () => {
           </div>
 
           {errorMessage && (
-            <div className="flex items-center gap-2 rounded-xl bg-rose-500/10 border border-rose-500/20 p-3 text-xs text-rose-300 animate-in fade-in">
+            <div role="alert" className="flex items-center gap-2 rounded-xl bg-rose-500/10 border border-rose-500/20 p-3 text-xs text-rose-300 animate-in fade-in">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{errorMessage}</span>
             </div>
@@ -376,7 +384,7 @@ export const LoginScreen: React.FC = () => {
 
             <button
               type="submit"
-              disabled={isSubmitting}
+              disabled={isSubmitting || isGoogleSubmitting}
               className="w-full rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 py-2.5 text-xs font-bold text-white shadow-md transition active:scale-98"
             >
               {isSubmitting
@@ -396,8 +404,7 @@ export const LoginScreen: React.FC = () => {
               onClick={() => toggleDemoMode(true)}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-emerald-400 transition"
             >
-              <span>Explore Demo Sandbox (No Sign-In Needed)</span>
-              <ArrowRight className="w-3.5 h-3.5" />
+              <span>Try demo without signing in</span>
             </button>
           </div>
         </div>
@@ -405,7 +412,6 @@ export const LoginScreen: React.FC = () => {
 
       {/* Footer */}
       <footer className="text-center text-xs text-slate-500 py-3 space-y-1">
-        <p>CP Pulse &bull; Zero spam &bull; Real habits for competitive coders</p>
         <p className="text-[11px] text-slate-400 font-medium">Created by MD. MAHADI HASAN FAHIM</p>
       </footer>
     </div>
