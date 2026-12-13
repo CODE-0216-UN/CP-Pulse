@@ -311,3 +311,8 @@ html.light .pulse-blue { color: #4056a4; }
   .pulse-metric strong { font-size: 1.18rem; }
   .pulse-metric small { font-size: .68rem; }
 }
+
+@media (max-width: 350px) {
+  .pulse-header .pulse-avatar { display: none; }
+  .pulse-header .pulse-icon-button { min-width: 44px; min-height: 44px; }
+}
