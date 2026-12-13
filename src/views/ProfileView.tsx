@@ -11,7 +11,7 @@ import { LinkedAccountsSection} from '../components/LinkedAccountsSection';
 import { LinkedAccount } from '../types';
 import { apiFetch } from '../lib/apiClient';
 import {
-  User, Bell, Clock, Globe, Shield, Download, Trash2, Smartphone, Check,
+  User, Bell, Clock, Globe, Shield, Download, Trash2, Check,
   AlertCircle, ExternalLink, Code2, Share2, Layers, KeyRound, Lock, Info, Trophy, School, RefreshCw, Copy
 } from 'lucide-react';
 
@@ -168,14 +168,14 @@ export const ProfileView: React.FC = () => {
   const [testNotifResult, setTestNotifResult] = useState<{ message: string; success: boolean } | null>(null);
 
   const [isSaving, setIsSaving] = useState(false);
+  const [settingsError, setSettingsError] = useState('');
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteErrors, setDeleteErrors] = useState<string[] | null>(null);
-  const [showWidgetGuide, setShowWidgetGuide] = useState(false);
-  const [widgetPreviewJson, setWidgetPreviewJson] = useState<string | null>(null);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSettingsError('');
     const cleanCf = codeforcesHandle.trim();
 
     if (!isDemoMode && !cleanCf) {
@@ -226,7 +226,8 @@ export const ProfileView: React.FC = () => {
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2500);
     } catch (err) {
-      console.error("Save profile error:", err);
+      setSettingsError('Could not save settings. Check your connection and try again.');
+      console.error('Save profile error:', err);
     } finally {
       setIsSaving(false);
     }
@@ -378,22 +379,6 @@ export const ProfileView: React.FC = () => {
     }
   };
 
-  const loadWidgetSummaryPreview = async () => {
-    if (!user) return;
-    try {
-      const idToken = await user.getIdToken();
-      const res = await apiFetch('/api/widget-summary', {
-        headers: { 'Authorization': `Bearer ${idToken}` }
-      });
-      const data = await res.json();
-      setWidgetPreviewJson(JSON.stringify(data, null, 2));
-      setShowWidgetGuide(true);
-    } catch (e: any) {
-      setWidgetPreviewJson(JSON.stringify({ error: e.message }, null, 2));
-      setShowWidgetGuide(true);
-    }
-  };
-
   const handleExecuteAccountDeletion = async () => {
     const result = await deleteUserAccount();
     if (!result.success && result.errors) {
@@ -481,7 +466,7 @@ export const ProfileView: React.FC = () => {
       <UserLevelRankCard userProfile={userProfile} />
 
       {/* Codeforces Account Ownership Challenge UI */}
-      {userProfile?.codeforcesHandle && (
+      {user && !isDemoMode && userProfile?.codeforcesHandle && (
         <CodeforcesOwnershipCard
           handle={userProfile.codeforcesHandle}
           isVerified={userProfile?.linkedAccounts?.codeforces?.verificationStatus === 'ownership_verified'}
@@ -530,7 +515,7 @@ export const ProfileView: React.FC = () => {
                   maxLength={50}
                   className="w-full rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
                 />
-                <button
+                {!isDemoMode && <button
                   type="button"
                   onClick={handleSyncCodeforces}
                   disabled={cfSyncing || !codeforcesHandle.trim()}
@@ -538,12 +523,12 @@ export const ProfileView: React.FC = () => {
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${cfSyncing ? 'animate-spin' : ''}`} />
                   <span>Sync</span>
-                </button>
+                </button>}
               </div>
               <p className="mt-1 text-[11px] text-slate-400">
                 Public profile validated via Codeforces REST API. (Note: Profile existence does not prove account ownership).
               </p>
-              {cfError && <p className="mt-1 text-[11px] text-rose-400 font-semibold">{cfError}</p>}
+              {cfError && <p role="alert" className="mt-1 text-[11px] text-rose-400 font-semibold">{cfError}</p>}
             </div>
           </div>
 
@@ -935,6 +920,7 @@ export const ProfileView: React.FC = () => {
           </div>
         </div>
 
+        {settingsError && <p role="alert" className="text-sm text-rose-400">{settingsError}</p>}
         <button
           type="submit"
           disabled={isSaving}
@@ -1170,53 +1156,14 @@ export const ProfileView: React.FC = () => {
         </div>
       )}
 
-      {/* Authenticated Native Widget Summary Interface */}
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Smartphone className="w-4 h-4 text-emerald-400" />
-            <h3 className="text-sm font-semibold text-white">Phone Home-Screen Widgets</h3>
-          </div>
-          <button
-            onClick={loadWidgetSummaryPreview}
-            className="text-xs text-emerald-400 hover:underline font-semibold"
-          >
-            Preview Widget Data &rarr;
-          </button>
-        </div>
-        <p className="text-xs text-slate-400 leading-relaxed">
-          Home-screen widgets require the future mobile app. CP Pulse automatically prepares your personal streak and contest summary ready for widget synchronization.
-        </p>
-
-        {showWidgetGuide && (
-          <div className="rounded-xl border border-slate-800 bg-slate-850 p-4 space-y-3 animate-in fade-in">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-white uppercase tracking-wider">
-                Live Widget Summary
-              </span>
-              <button onClick={() => setShowWidgetGuide(false)} className="text-slate-400 hover:text-white text-xs">
-                Close
-              </button>
-            </div>
-            <pre className="p-3 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-mono text-emerald-300 overflow-x-auto">
-              {widgetPreviewJson}
-            </pre>
-            <div className="text-[11px] text-slate-400 space-y-1">
-              <p><strong className="text-slate-300">iOS WidgetKit Limitation:</strong> Apple limits widgets to 40–70 timeline reloads per day. Continuous countdowns are prohibited by iOS battery policies.</p>
-              <p><strong className="text-slate-300">Android Glance / AppWidget:</strong> Use WorkManager PeriodicWorkRequest (minimum 15-minute interval).</p>
-            </div>
-          </div>
-        )}
-      </div>
-
       {/* Data Export & Account Deletion */}
       <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5 space-y-4">
         <h3 className="text-sm font-semibold text-white">Data Portability &amp; Account</h3>
         <p className="text-xs text-slate-400">
-          Export your full history as a clean JSON file at any time.
+          {isDemoMode ? 'Sign in to download your personal reports and backups.' : 'Download your activity as a PDF or export your account history as JSON.'}
         </p>
 
-        <div className="flex flex-wrap items-center gap-3 pt-1">
+        {user && !isDemoMode && <div className="flex flex-wrap items-center gap-3 pt-1">
           <button
             type="button"
             onClick={handleExportPdfReport}
@@ -1237,7 +1184,6 @@ export const ProfileView: React.FC = () => {
             <span>{exportingJson ? 'Exporting JSON...' : 'Download JSON Backup'}</span>
           </button>
 
-          {!isDemoMode && (
             <button
               onClick={() => setShowDeleteConfirm(true)}
               className="flex items-center gap-1.5 rounded-xl border border-rose-500/20 bg-rose-500/10 hover:bg-rose-500/20 px-3.5 py-2 text-xs font-semibold text-rose-300 transition"
@@ -1245,8 +1191,7 @@ export const ProfileView: React.FC = () => {
               <Trash2 className="w-3.5 h-3.5" />
               <span>Delete Account &amp; All Data</span>
             </button>
-          )}
-        </div>
+        </div>}
       </div>
 
       {/* Delete Confirmation Modal */}

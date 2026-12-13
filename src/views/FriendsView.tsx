@@ -31,10 +31,12 @@ export const FriendsView: React.FC = () => {
     inviteLink
   } = useFriends();
 
-  const [activeTab, setActiveTab] = useState<'leaderboard' | 'friends' | 'compare' | 'requests' | 'blocked'>('leaderboard');
+  const inviteUsername = new URLSearchParams(window.location.search).get('invite')?.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 32) || '';
+  const [activeTab, setActiveTab] = useState<'leaderboard' | 'friends' | 'compare' | 'requests' | 'blocked'>(inviteUsername ? 'friends' : 'leaderboard');
   const [period, setPeriod] = useState<'weekly' | 'monthly'>('weekly');
   const [rankBy, setRankBy] = useState<'consistency' | 'solving'>('consistency');
-  const [searchUsernameInput, setSearchUsernameInput] = useState('');
+  const [searchUsernameInput, setSearchUsernameInput] = useState(inviteUsername);
+  const [copyFailed, setCopyFailed] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [leaderboardUsers, setLeaderboardUsers] = useState<LeaderboardUser[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
@@ -60,11 +62,17 @@ export const FriendsView: React.FC = () => {
     searchExactUsername(searchUsernameInput);
   };
 
-  const handleCopyInvite = () => {
-    if (inviteLink) {
-      navigator.clipboard.writeText(inviteLink);
+  const handleCopyInvite = async () => {
+    if (!inviteLink) return;
+    setCopyFailed(false);
+    try {
+      const friendLink = new URL(inviteLink);
+      friendLink.hash = 'friends';
+      await navigator.clipboard.writeText(friendLink.href);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      setCopyFailed(true);
     }
   };
 
@@ -144,6 +152,8 @@ export const FriendsView: React.FC = () => {
           <span>{copiedLink ? 'Link Copied!' : 'Copy Invite Link'}</span>
         </button>
       </div>
+
+      {copyFailed && <p role="alert" className="text-sm text-rose-400">Clipboard access is unavailable. Allow it and try again.</p>}
 
       {/* TAB 1: LEADERBOARD */}
       {activeTab === 'leaderboard' && (
