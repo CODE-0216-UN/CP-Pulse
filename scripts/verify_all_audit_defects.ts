@@ -21,7 +21,7 @@
  */
 
 import crypto from 'crypto';
-import { adminDb } from '../src/server/firebaseAdmin';
+import { adminDb, mongoDb } from '../src/server/firebaseAdmin';
 import { handleApiRequest } from '../src/server/apiHandlers';
 import { calculateLevelFromXp, calculateSolveXp, PRACTICE_HABIT_DAY_XP } from '../src/lib/xpEngine';
 import { startOwnershipChallenge, verifyOwnershipChallenge } from '../src/server/codeforcesOwnershipService';
@@ -575,6 +575,41 @@ async function runComprehensiveTests() {
   assert(totalHeatmapSolves === 150, `Heatmap accurately distributed all 150 solves across dates`);
   assert(heatmapData.longestSolveStreak >= 1, 'Longest solve streak computed');
 
+  console.log('\n--- TEST 17: Authenticated Client Storage ---');
+  const storageUrl = '/api/storage';
+  const contestId = `contest_storage_${Date.now()}`;
+  const contestUrl = `${storageUrl}/contests/${contestId}`;
+  const createContest = { name: 'Private contest', platform: 'Codeforces', userId: eve, id: 'spoofed' };
+  const anonStorage = await dispatchHttp({ method: 'GET', url: `${storageUrl}/profile` });
+  assert(anonStorage.statusCode === 401, 'Private storage rejects anonymous access');
+  const savedContest = await dispatchHttp({ method: 'POST', url: contestUrl, customAuthUid: alice, body: createContest });
+  assert(savedContest.statusCode === 200 && savedContest.body.userId === alice && savedContest.body.id === contestId,
+    'Saved contest identity is taken from the signed-in user and route');
+  const otherContests = await dispatchHttp({ method: 'GET', url: `${storageUrl}/contests`, customAuthUid: eve });
+  assert(otherContests.statusCode === 200 && !otherContests.body.some((item: { id: string }) => item.id === contestId),
+    'Reading saved contests never returns another account’s contest');
+  const stolenContest = await dispatchHttp({ method: 'PUT', url: contestUrl, customAuthUid: eve, body: { name: 'Stolen' } });
+  assert(stolenContest.statusCode === 404, 'Another user cannot edit the contest');
+  const updatedContest = await dispatchHttp({ method: 'PUT', url: contestUrl, customAuthUid: alice,
+    body: { registrationStatus: 'registered' } });
+  assert(updatedContest.statusCode === 200 && updatedContest.body.registrationStatus === 'registered',
+    'The owner can register a saved contest');
+  const deletedContest = await dispatchHttp({ method: 'DELETE', url: contestUrl, customAuthUid: alice });
+  assert(deletedContest.statusCode === 200 && !(await adminDb.collection('contests').doc(contestId).get()).exists,
+    'The owner can remove a saved contest');
+  const badPractice = await dispatchHttp({ method: 'POST', url: `${storageUrl}/practiceLogs/invalid_log`, customAuthUid: alice,
+    body: { problemTitle: 'Invalid practice', activeMinutes: 1441 } });
+  assert(badPractice.statusCode === 400, 'Practice duration is validated at the API');
+  const notifId = `notification_storage_${Date.now()}`;
+  const notifRef = adminDb.collection('notifications').doc(notifId);
+  await notifRef.set({ id: notifId, userId: alice, read: false });
+  const crossUserNotif = await dispatchHttp({ method: 'PUT', url: `${storageUrl}/notifications/${notifId}`, customAuthUid: eve });
+  assert(crossUserNotif.statusCode === 404 && (await notifRef.get()).data()?.read === false,
+    'Another user cannot mark the notification as read');
+  const ownNotif = await dispatchHttp({ method: 'PUT', url: `${storageUrl}/notifications/${notifId}`, customAuthUid: alice });
+  assert(ownNotif.statusCode === 200 && (await notifRef.get()).data()?.read === true,
+    'The owner can mark a notification as read');
+
   console.log('\n=================================================================');
   console.log('🎉 ALL INTEGRATION DEFECT TESTS PASSED WITH REAL PRODUCTION CODE!');
   console.log('=================================================================\n');
@@ -582,5 +617,5 @@ async function runComprehensiveTests() {
 
 runComprehensiveTests().catch((err) => {
   console.error('❌ Integration test suite failed:', err);
-  process.exit(1);
-});
+  process.exitCode = 1;
+}).finally(() => mongoDb?.close());
