@@ -292,3 +292,17 @@ sudo certbot --nginx -d api.yourdomain.com
 - Production Build: `npm run build`
 - Production Server: `npm start`
 
+
+## MongoDB storage migration
+
+Firebase Authentication and Cloud Messaging remain on the existing Firebase project. The API owns all application data reads and writes. The API uses Firestore by default and enables MongoDB only when `CP_PULSE_DATABASE=mongodb`, `MONGODB_URI`, and `MONGODB_DATABASE` are set. Store connection credentials in the backend secrets.
+
+Deploy and test the API with Firestore before enabling the frontend that depends on its storage endpoints. Test MongoDB in a separate database first. Run the following commands in an authorized environment with the existing Firebase Admin credentials and the private MongoDB connection. Use a fresh destination for the final copy.
+
+```sh
+node --import tsx scripts/migrate_firestore_to_mongo.ts --inventory
+node --import tsx scripts/migrate_firestore_to_mongo.ts --copy
+node --import tsx scripts/migrate_firestore_to_mongo.ts --verify
+```
+
+Pause Firestore writes from the API, scheduled jobs, and cached legacy frontend clients for the final copy and verification. The verification checks the document count and the contents at every source path, including nested collections. Resume writes on MongoDB only after verification succeeds. Pointing the API back to Firestore after accepting MongoDB writes requires reconciling those writes first.
