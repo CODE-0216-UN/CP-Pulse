@@ -610,6 +610,48 @@ async function runComprehensiveTests() {
   assert(ownNotif.statusCode === 200 && (await notifRef.get()).data()?.read === true,
     'The owner can mark a notification as read');
 
+  console.log('\n--- TEST 18: Automatic Android Widget Connection ---');
+  const widgetConnectionUrl = '/api/widget-connection';
+  const widgetSyncUrl = '/api/widget-sync';
+  const openConnection = () => dispatchHttp({ method: 'POST', url: widgetConnectionUrl, customAuthUid: alice });
+  const claimConnection = (code: string) => dispatchHttp({
+    method: 'POST', url: widgetConnectionUrl + '/claim', headers: { authorization: 'Bearer ' + code },
+  });
+  const fetchSnapshot = (token: string) => dispatchHttp({
+    method: 'GET', url: widgetSyncUrl, headers: { authorization: 'Bearer ' + token },
+  });
+  const anonymousWidget = await dispatchHttp({ method: 'POST', url: widgetConnectionUrl });
+  assert(anonymousWidget.statusCode === 401, 'Widget pairing requires an authenticated account');
+  const preparedWidget = await openConnection();
+  assert(preparedWidget.statusCode === 200 && preparedWidget.body.code.startsWith('cppair_'),
+    'Authenticated web profile can prepare a short-lived widget pairing code');
+  assert((await fetchSnapshot(preparedWidget.body.code)).statusCode === 401,
+    'Pairing codes cannot read a widget summary');
+  const claimAttempts = await Promise.all([claimConnection(preparedWidget.body.code), claimConnection(preparedWidget.body.code)]);
+  const claimedWidget = claimAttempts.find(result => result.statusCode === 200);
+  assert(claimAttempts.some(result => result.statusCode === 401) && Boolean(claimedWidget?.body.deviceToken),
+    'A widget pairing code can only be claimed once, including concurrent requests');
+  const widgetToken = claimedWidget!.body.deviceToken;
+  const widgetContest = adminDb.collection('contests').doc(`widget_contest_${Date.now()}`);
+  await widgetContest.set({ userId: alice, name: 'Initial widget contest', startTime: new Date(Date.now() + 60_000).toISOString() });
+  const scopeSnapshot = await fetchSnapshot(widgetToken);
+  assert(scopeSnapshot.statusCode === 200 && scopeSnapshot.body.v === 1 && !scopeSnapshot.body.authenticatedUser
+    && scopeSnapshot.body.contest === 'Initial widget contest' && scopeSnapshot.headers['cache-control'] === 'private, no-store',
+    'Widget credentials can read only a private, display-only snapshot');
+  await widgetContest.update({ name: 'Updated widget contest' });
+  assert((await fetchSnapshot(widgetToken)).body.contest === 'Updated widget contest',
+    'The same widget credential refreshes data without pairing again');
+  assert((await dispatchHttp({
+    method: 'GET', url: '/api/storage/profile', headers: { authorization: 'Bearer ' + widgetToken },
+  })).statusCode === 401, 'Widget credentials cannot access the account API');
+  const otherAccount = await dispatchHttp({ method: 'DELETE', url: widgetConnectionUrl, customAuthUid: eve });
+  assert(otherAccount.statusCode === 200 && (await fetchSnapshot(widgetToken)).statusCode === 200,
+    'Another account cannot disconnect the widget');
+  const revokedWidget = await dispatchHttp({ method: 'DELETE', url: widgetConnectionUrl, customAuthUid: alice });
+  assert(revokedWidget.statusCode === 200 && (await fetchSnapshot(widgetToken)).statusCode === 401,
+    'Owner disconnecting a widget revokes its credential');
+  await widgetContest.delete();
+
   console.log('\n=================================================================');
   console.log('🎉 ALL INTEGRATION DEFECT TESTS PASSED WITH REAL PRODUCTION CODE!');
   console.log('=================================================================\n');
