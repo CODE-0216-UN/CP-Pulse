@@ -100,7 +100,7 @@ export async function getUserPublicProfile(
     userId: targetUserId,
     username: u.username,
     displayName: u.displayName || u.username,
-    avatarUrl: u.avatarUrl || `https://api.dicebear.com/7.x/bottts/svg?seed=${u.username}`,
+    avatarUrl: u.avatarUrl || '',
     bio: u.bio || '',
     university: canViewUniversity ? u.university || '' : undefined,
     department: canViewUniversity ? u.department || '' : undefined,
