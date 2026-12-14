@@ -1,6 +1,7 @@
 import { ProfileAvatar } from '../components/ProfileAvatar';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import type { User as FirebaseUser } from 'firebase/auth';
 import { PageHeading } from '../components/SectionControls';
 import { useNotifications } from '../context/NotificationContext';
 import { usePractice } from '../context/PracticeContext';
@@ -39,22 +40,94 @@ function SettingsSection({ title, children }: { title: string; children: React.R
   </details>;
 }
 
-function AndroidWidgetSection({ getToken }: { getToken?: () => Promise<string> }) {
+function AndroidWidgetSection({ user }: { user: FirebaseUser | null }) {
   const [shareText, setShareText] = useState('');
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState('');
   const [showManualCopy, setShowManualCopy] = useState(false);
+  const [connected, setConnected] = useState(false);
+  const [connection, setConnection] = useState<{ code: string; expiresAt: number } | null>(null);
+  const [pairing, setPairing] = useState(false);
+  const [showManual, setShowManual] = useState(false);
   const android = /Android/i.test(navigator.userAgent);
+  const pairLink = connection && `intent://pair?code=${encodeURIComponent(connection.code)}#Intent;scheme=cppulse-widget;package=com.cppulse.widget.installtest;end`;
+
+  useEffect(() => {
+    if (!user) return;
+    const controller = new AbortController();
+    const refreshConnection = async () => {
+      try {
+        const token = await user.getIdToken();
+        const response = await apiFetch('/api/widget-connection', {
+          headers: { Authorization: 'Bearer ' + token },
+          cache: 'no-store',
+          signal: controller.signal
+        });
+        if (response.ok) {
+          const state = await response.json();
+          if (!controller.signal.aborted) {
+            setConnected(state.connected === true);
+          }
+        }
+      } catch {
+        // A transient network error leaves the last known connection state visible.
+      }
+    };
+    void refreshConnection();
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') void refreshConnection();
+    };
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      controller.abort();
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [user]);
+
+  useEffect(() => {
+    if (!connection) return;
+    const timer = window.setTimeout(() => setConnection(null), Math.max(0, connection.expiresAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [connection]);
+
+  const manageConnection = async (method: 'POST' | 'DELETE') => {
+    if (!user) return;
+    setPairing(true);
+    setConnection(null);
+    setStatus('');
+    try {
+      const token = await user.getIdToken();
+      const response = await apiFetch('/api/widget-connection', {
+        method,
+        headers: { Authorization: 'Bearer ' + token },
+        cache: 'no-store'
+      });
+      if (!response.ok) throw new Error('Widget connection request failed.');
+      if (method === 'DELETE') {
+        setConnected(false);
+        setStatus('Widget disconnected.');
+      } else {
+        const next = await response.json();
+        if (typeof next.code !== 'string' || !Number.isFinite(next.expiresAt)) throw new Error('Invalid connection link.');
+        setConnection(next);
+        setStatus('Open the widget app to confirm this connection.');
+      }
+    } catch {
+      setStatus('Could not manage the connection. Please try again.');
+    } finally {
+      setPairing(false);
+    }
+  };
   const widgetLink = shareText && `intent://import?snapshot=${encodeURIComponent(shareText)}#Intent;scheme=cppulse-widget;package=com.cppulse.widget.installtest;end`;
 
   const prepare = async () => {
-    if (!getToken) return;
+    if (!user) return;
     setLoading(true);
     setShareText('');
     setStatus('');
     setShowManualCopy(false);
     try {
-      const token = await getToken();
+      const token = await user.getIdToken();
       const response = await apiFetch('/api/widget-summary', {
         headers: { Authorization: 'Bearer ' + token },
         cache: 'no-store'
@@ -104,11 +177,25 @@ function AndroidWidgetSection({ getToken }: { getToken?: () => Promise<string> }
   return (
     <SettingsSection title="Android Home-Screen Widget">
       <p className="text-sm text-slate-400">
-        {getToken
-          ? 'Install the latest CP Pulse Widget APK on Android. Prepare your streak, weekly goal and next contest, then tap Update Android Widget in Chrome.'
-          : 'Sign in to prepare your personal widget data.'}
+        Install the Android widget, then connect it once in Chrome on your phone. It refreshes your streak, weekly goal and next contest in the background.
       </p>
-      {getToken && <div className="mt-3 flex flex-wrap gap-2">
+      {connected && <p className="text-sm text-emerald-400">An Android widget is connected.</p>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <a href="/downloads/CP-Pulse-Widget-Android-v1.0.3.apk" download className="pulse-button pulse-secondary">
+          <Download size={17} aria-hidden="true" /> Download Android Widget APK
+        </a>
+        {android && user && <button type="button" className="pulse-button pulse-primary" disabled={pairing} onClick={() => manageConnection('POST')}>
+          {pairing ? 'Working…' : connected ? 'Prepare new connection' : 'Prepare widget connection'}
+        </button>}
+        {pairLink && <a href={pairLink} className="pulse-button pulse-primary">Open Widget App</a>}
+        {user && (connected || connection) && <button type="button" className="pulse-button pulse-secondary" disabled={pairing} onClick={() => manageConnection('DELETE')}>
+          Disconnect widget
+        </button>}
+      </div>
+      {user && <button type="button" className="pulse-link" aria-expanded={showManual} onClick={() => setShowManual(value => !value)}>
+        Manual update options
+      </button>}
+      {user && showManual && <div className="mt-2 flex flex-wrap gap-2">
         <button type="button" className="pulse-button pulse-secondary" disabled={loading} onClick={prepare}>
           {loading ? 'Preparing…' : 'Prepare Widget Data'}
         </button>
@@ -534,7 +621,7 @@ export const ProfileView: React.FC<{ actions?: React.ReactNode }> = ({ actions }
       )}
 
             {/* Level 0–999, CP Pulse Title, and 4 Competitive Ranks */}
-      <AndroidWidgetSection key={user?.uid} getToken={user && !isDemoMode ? () => user.getIdToken() : undefined} />
+      <AndroidWidgetSection key={user?.uid} user={user} />
 
       <SettingsSection title="Level and rankings"><UserLevelRankCard userProfile={userProfile} /></SettingsSection>
 
