@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
   <application
     android:label="CP Pulse Widget"
     android:icon="@drawable/ic_widget_logo"
@@ -25,7 +29,17 @@
         <category android:name="android.intent.category.BROWSABLE" />
         <data android:scheme="cppulse-widget" android:host="import" />
       </intent-filter>
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="cppulse-widget" android:host="pair" />
+      </intent-filter>
     </activity>
+    <service
+      android:name=".WidgetSyncJob"
+      android:exported="true"
+      android:permission="android.permission.BIND_JOB_SERVICE" />
     <receiver
       android:name=".PulseAppWidgetProvider"
       android:exported="true"

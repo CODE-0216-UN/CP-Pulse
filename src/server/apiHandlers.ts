@@ -22,6 +22,7 @@ import {
 import { executeCodeforcesImport, getOrCreateImportJob } from './codeforcesImportJobService';
 import { fetchVerifiedContests } from './contestService';
 import { getAuthenticatedWidgetSummary } from './widgetService';
+import { handleWidgetConnection } from './widgetConnections';
 import { calculateServerLeaderboard } from './leaderboardService';
 import { dispatchNotification } from './schedulerService';
 import { fetchCodeforcesUserData, computeCodeforcesHeatmap, validateCodeforcesHandle } from './codeforcesService';
@@ -707,6 +708,11 @@ export function handleApiRequest(req: IncomingMessage, res: ServerResponse): boo
   }
 
   // 8. Authenticated Widget Summary
+  if (['/api/widget-connection', '/api/widget-connection/claim', '/api/widget-sync'].includes(pathname)) {
+    void handleWidgetConnection(req, res, pathname);
+    return true;
+  }
+
   if (pathname === '/api/widget-summary') {
     authenticateRequest(req as any).then(async (authUser) => {
       if (!authUser) {

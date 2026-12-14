@@ -1,6 +1,7 @@
 package com.cppulse.widget
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
@@ -14,15 +15,21 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
-/** Companion application. Auth stays in the browser: this app has NO network or login permissions. */
+/** Companion for the home-screen widget. Account sign-in stays in the browser. */
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var current: TextView
     private lateinit var pasteBox: EditText
+    private lateinit var connection: TextView
+    private lateinit var refreshButton: Button
+    private lateinit var disconnectButton: Button
+    private var busy = false
+    private var pairingDialog: AlertDialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         createUI()
+        if (WidgetSync.connected(this)) WidgetSync.schedule(this)
         acceptIntent(intent)
     }
 
@@ -32,7 +39,23 @@ class MainActivity : Activity() {
         acceptIntent(intent)
     }
 
+    override fun onResume() {
+        super.onResume()
+        refreshUI()
+    }
+
     private fun acceptIntent(source: Intent?) {
+        val uri = source?.data
+        if (source?.action == Intent.ACTION_VIEW && uri?.scheme == "cppulse-widget" && uri.host == "pair") {
+            val code = uri.getQueryParameter("code")
+            source.data = null
+            if (code != null && WidgetSync.isPairCode(code)) {
+                confirmPairing(code)
+            } else {
+                status.text = "This connection link is invalid. Open CP Pulse Profile to try again."
+            }
+            return
+        }
         val snapshot = when (source?.action) {
             Intent.ACTION_SEND -> {
                 if (source.type?.startsWith("text/") != true) return
@@ -53,7 +76,57 @@ class MainActivity : Activity() {
         refreshUI()
     }
 
-    private fun refreshUI() { current.text = WidgetStorage.readableSummary(this) }
+    private fun confirmPairing(code: String) {
+        if (busy) return
+        pairingDialog?.dismiss()
+        pairingDialog = AlertDialog.Builder(this)
+            .setTitle("Connect CP Pulse Widget?")
+            .setMessage("Connect the CP Pulse account you just opened in Chrome. This allows the widget to refresh your streak, weekly goal and next contest.")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Connect") { _, _ ->
+                runWidgetAction("Connecting…") {
+                    if (!WidgetSync.pair(applicationContext, code)) {
+                        "Connection link expired. Make a new link in CP Pulse Profile."
+                    } else {
+                        when (WidgetSync.refresh(applicationContext)) {
+                            WidgetSync.Result.UPDATED -> "Connected. Automatic updates are on."
+                            WidgetSync.Result.OFFLINE -> "Connected. The widget will retry when online."
+                            WidgetSync.Result.DISCONNECTED -> "Connection expired. Reconnect from Profile."
+                        }
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun runWidgetAction(working: String, action: () -> String) {
+        if (busy) return
+        busy = true
+        status.text = working
+        refreshUI()
+        Thread({
+            val message = try {
+                action()
+            } catch (_: Exception) {
+                "Could not reach CP Pulse. Check your connection and try again."
+            }
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    busy = false
+                    status.text = message
+                    refreshUI()
+                }
+            }
+        }, "CP Pulse widget action").start()
+    }
+
+    private fun refreshUI() {
+        val connected = WidgetSync.connected(this)
+        current.text = WidgetStorage.readableSummary(this)
+        connection.text = if (connected) "Automatic updates on" else "Widget not connected"
+        refreshButton.isEnabled = connected && !busy
+        disconnectButton.isEnabled = connected && !busy
+    }
 
     private fun createUI() {
         val root = LinearLayout(this).apply {
@@ -75,20 +148,35 @@ class MainActivity : Activity() {
         }
         paragraph("CP PULSE • WIDGET", 22f, Color.rgb(0, 229, 201))
         paragraph("Your streak & next contest on your home screen", 15f)
+        connection = paragraph("", 16f, Color.rgb(0, 229, 201))
         current = paragraph("", 17f)
-        refreshUI()
         status = paragraph("", 14f, Color.rgb(255, 205, 110))
-        paragraph("1. In Android, long-press an empty home-screen area → Widgets → CP Pulse Widget.\n" +
-                  "2. In Chrome, sign in to CP Pulse → Profile → Prepare Widget Data.\n" +
-                  "3. Tap Update Android Widget. You can also share the data to this app.\n" +
-                  "4. Repeat to refresh your streak and upcoming contest.", 14f)
+        paragraph("1. Add CP Pulse Widget from your Android Home Screen → Widgets.\n" +
+                  "2. In Chrome, open CP Pulse → Profile → Android Home-Screen Widget.\n" +
+                  "3. Prepare the connection and open this app once to confirm. Android refreshes the widget in the background.", 14f)
 
-        Button(this).apply {
-            text = "Open CP Pulse in browser"
-            setOnClickListener {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://cp-pulse-eta.vercel.app/#profile")))
-            }
+        fun action(text: String, pressed: () -> Unit): Button = Button(this).apply {
+            this.text = text
+            setOnClickListener { pressed() }
             root.addView(this, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+        action("Open CP Pulse in Chrome") {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://cp-pulse-eta.vercel.app/#profile")))
+        }
+        refreshButton = action("Refresh now") {
+            runWidgetAction("Refreshing…") {
+                when (WidgetSync.refresh(applicationContext)) {
+                    WidgetSync.Result.UPDATED -> "Widget updated."
+                    WidgetSync.Result.OFFLINE -> "Couldn't refresh. Your last update is still available."
+                    WidgetSync.Result.DISCONNECTED -> "Connection expired. Reconnect from Profile."
+                }
+            }
+        }
+        disconnectButton = action("Disconnect widget") {
+            runWidgetAction("Disconnecting…") {
+                if (WidgetSync.disconnect(applicationContext)) "Widget disconnected."
+                else "Disconnected on this phone. To close the connection on the server, open CP Pulse Profile."
+            }
         }
         paragraph("If Share doesn't list CP Pulse Widget, copy the widget data on the website and paste it below:", 13f)
         pasteBox = EditText(this).apply {
@@ -109,7 +197,7 @@ class MainActivity : Activity() {
             }
             root.addView(this, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
-        paragraph("Privacy: No Firebase login, password, token or user ID is stored in this companion. Only the summary you choose to share is saved locally on your phone.", 12f, Color.LTGRAY)
+        refreshUI()
     }
 
     private val Int.dp: Int get() = (this * resources.displayMetrics.density).toInt()
