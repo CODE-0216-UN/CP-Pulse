@@ -38,6 +38,86 @@ function SettingsSection({ title, children }: { title: string; children: React.R
   </details>;
 }
 
+function AndroidWidgetSection({ getToken }: { getToken?: () => Promise<string> }) {
+  const [shareText, setShareText] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [status, setStatus] = useState('');
+
+  const prepare = async () => {
+    if (!getToken) return;
+    setLoading(true);
+    setShareText('');
+    setStatus('');
+    try {
+      const token = await getToken();
+      const response = await apiFetch('/api/widget-summary', {
+        headers: { Authorization: 'Bearer ' + token },
+        cache: 'no-store'
+      });
+      if (!response.ok) throw new Error('Could not load the widget summary.');
+      const { streaks, nextContest, generatedAt } = await response.json();
+      const contestTime = Date.parse(nextContest?.startTime ?? '');
+      const updatedTime = Date.parse(generatedAt ?? '');
+      const snapshot = {
+        v: 1,
+        streak: Math.max(0, Math.min(9999, Math.trunc(Number(streaks?.currentDailyStreak) || 0))),
+        percent: Math.max(0, Math.min(100, Math.trunc(Number(streaks?.weeklyPercent) || 0))),
+        goal: String(streaks?.weeklyGoalProgress ?? '0 days').slice(0, 32),
+        contest: String(nextContest?.name ?? 'No upcoming contest').slice(0, 90),
+        contestTime: Number.isFinite(contestTime) ? new Date(contestTime).toISOString() : '',
+        updated: new Date(Number.isFinite(updatedTime) ? updatedTime : Date.now()).toISOString()
+      };
+      setShareText('CP_PULSE_WIDGET_V1\n' + JSON.stringify(snapshot));
+      setStatus('Widget data ready. Share it to CP Pulse Widget.');
+    } catch {
+      setStatus('Could not prepare widget data. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const share = async () => {
+    try {
+      await navigator.share({ text: shareText });
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === 'AbortError')) {
+        setStatus('Sharing is unavailable. Copy the widget data and paste it in CP Pulse Widget.');
+      }
+    }
+  };
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(shareText);
+      setStatus('Copied. Paste the data in the CP Pulse Widget app.');
+    } catch {
+      setStatus('Could not copy automatically. Use your phone browser’s Share button below.');
+    }
+  };
+
+  return (
+    <SettingsSection title="Android Home-Screen Widget">
+      <p className="text-sm text-slate-400">
+        {getToken
+          ? 'Install CP Pulse Widget on Android. Prepare your current streak, weekly goal, and next contest, then select CP Pulse Widget from the Share menu.'
+          : 'Sign in to prepare your personal widget data.'}
+      </p>
+      {getToken && <div className="mt-3 flex flex-wrap gap-2">
+        <button type="button" className="pulse-button pulse-secondary" disabled={loading} onClick={prepare}>
+          {loading ? 'Preparing…' : 'Prepare Widget Data'}
+        </button>
+        {shareText && <>
+          {typeof navigator.share === 'function' && <button type="button" className="pulse-button pulse-secondary" onClick={share}>
+            Share to Android widget
+          </button>}
+          <button type="button" className="pulse-button pulse-secondary" onClick={copy}>Copy widget data</button>
+        </>}
+      </div>}
+      {status && <p role="status" className="mt-2 text-sm text-slate-400">{status}</p>}
+    </SettingsSection>
+  );
+}
+
 export const ProfileView: React.FC<{ actions?: React.ReactNode }> = ({ actions }) => {
   const {
     user,
@@ -447,6 +527,8 @@ export const ProfileView: React.FC<{ actions?: React.ReactNode }> = ({ actions }
       )}
 
             {/* Level 0–999, CP Pulse Title, and 4 Competitive Ranks */}
+      <AndroidWidgetSection key={user?.uid} getToken={user && !isDemoMode ? () => user.getIdToken() : undefined} />
+
       <SettingsSection title="Level and rankings"><UserLevelRankCard userProfile={userProfile} /></SettingsSection>
 
       {/* Codeforces Account Ownership Challenge UI */}
