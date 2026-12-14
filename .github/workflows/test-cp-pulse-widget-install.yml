@@ -60,11 +60,10 @@ jobs:
             adb shell getprop sys.boot_completed
             adb install -r android-widget/app/build/outputs/apk/debug/app-debug.apk
             adb shell pm list packages | grep 'com.cppulse.widget'
+            adb shell input keyevent KEYCODE_WAKEUP
+            adb shell wm dismiss-keyguard
             widget_url=$(python3 -c 'import json, urllib.parse; print("cppulse-widget://import?snapshot=" + urllib.parse.quote("CP_PULSE_WIDGET_V1\n" + json.dumps(dict(v=1, streak=21, percent=50, goal="2 of 4 days", contest="Test Contest", updated="2026-12-14T00:00:00.000Z")), safe=""))') && adb shell "am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d '$widget_url' com.cppulse.widget.installtest"
-            adb shell uiautomator dump /sdcard/cppulse-test.xml
-            adb shell cat /sdcard/cppulse-test.xml | grep -q 'Widget updated!'
-            adb shell cat /sdcard/cppulse-test.xml | grep -q '21-day streak'
-            adb shell cat /sdcard/cppulse-test.xml | grep -q 'Test Contest'
+            adb exec-out run-as com.cppulse.widget.installtest cat shared_prefs/pulse_widget_summary.xml | python3 -c 'import sys, xml.etree.ElementTree as ET; fields = {item.attrib["name"]: item.get("value", item.text) for item in ET.parse(sys.stdin).getroot()}; expected = dict(synced="true", streak="21", goal="2 of 4 days", contest="Test Contest"); assert all(fields.get(key) == value for key, value in expected.items()), fields'
             echo "APK installation and widget import PASSED"
 
       - name: Upload APK
