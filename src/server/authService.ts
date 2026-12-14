@@ -423,6 +423,14 @@ export async function purgeUserAccount(
     } catch (e: any) { errors.push(`Device tokens error: ${e.message}`); }
   }
 
+  if (!checkpoints.widgetConnection) {
+    try {
+      await adminDb.collection('widgetConnections').doc(userId).delete();
+      checkpoints.widgetConnection = true;
+      await jobRef.update({ 'checkpoints.widgetConnection': true });
+    } catch (e: any) { errors.push(`Widget connection error: ${e.message}`); }
+  }
+
   // 8. Delete scheduled reminders
   if (!checkpoints.scheduledReminders) {
     try {

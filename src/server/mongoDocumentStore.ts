@@ -87,7 +87,7 @@ export class MongoDocumentStore {
     const fields = [
       'userId', 'users', 'toUserId', 'fromUserId', 'blockerId', 'blockedUserId',
       'operationId', 'manualPracticeLogIds', 'manualPracticeLogId',
-      'enableDailyReminder', 'enableWeeklyGoalReminder', 'registrationStatus',
+      'enableDailyReminder', 'enableWeeklyGoalReminder', 'registrationStatus', 'pairDigest', 'deviceDigest',
     ];
     await this.documents.createIndexes([
       { key: { collection: 1, _id: 1 } },
