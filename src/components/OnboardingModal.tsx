@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
+import { CPPulseLogo } from './CPPulseLogo';
 import { useAuth } from '../context/AuthContext';
-import { Clock, Calendar, Check, AlertCircle , Activity } from 'lucide-react';
+import { Check, AlertCircle } from 'lucide-react';
 import { apiFetch } from '../lib/apiClient';
 
 const COMMON_TIMEZONES = [
@@ -78,14 +79,12 @@ export const OnboardingModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-900 p-6 sm:p-8 shadow-2xl text-slate-100 animate-in fade-in zoom-in-95 duration-200">
+    <div className="pulse-onboarding-overlay bg-black/75 backdrop-blur-sm">
+      <div role="dialog" aria-modal="true" aria-labelledby="pulse-onboarding-title" className="pulse-onboarding-card w-full max-w-lg rounded-2xl border border-slate-700 bg-slate-900 p-4 sm:p-8 shadow-2xl text-slate-100 animate-in fade-in duration-200">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-            <Activity className="w-3.5 h-3.5 text-emerald-400" />
-          </div>
+          <CPPulseLogo size="lg" />
           <div>
-            <h2 className="text-xl font-bold tracking-tight text-white">Welcome to CP Pulse</h2>
+            <h2 id="pulse-onboarding-title" className="text-xl font-bold tracking-tight text-white">Welcome to CP Pulse</h2>
             <p className="text-xs text-slate-400">Let's set up your personal practice rhythm</p>
           </div>
         </div>
@@ -100,12 +99,13 @@ export const OnboardingModal: React.FC = () => {
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              <label htmlFor="setup-username" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                 Username <span className="text-rose-400">*</span>
               </label>
               <input
                 type="text"
                 required
+                id="setup-username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))}
                 placeholder="e.g. tour_fan"
@@ -116,12 +116,13 @@ export const OnboardingModal: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              <label htmlFor="setup-displayName" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                 Display Name <span className="text-rose-400">*</span>
               </label>
               <input
                 type="text"
                 required
+                id="setup-displayName"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="Your Name"
@@ -133,12 +134,13 @@ export const OnboardingModal: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              <label htmlFor="setup-codeforcesHandle" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                 Codeforces Handle <span className="text-rose-400">*</span>
               </label>
               <input
                 type="text"
                 required
+                id="setup-codeforcesHandle"
                 value={codeforcesHandle}
                 onChange={(e) => setCodeforcesHandle(e.target.value)}
                 placeholder="e.g. tourist (Required)"
@@ -151,11 +153,12 @@ export const OnboardingModal: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              <label htmlFor="setup-university" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                 University <span className="text-slate-500 font-normal">(Optional)</span>
               </label>
               <input
                 type="text"
+                id="setup-university"
                 value={university}
                 onChange={(e) => setUniversity(e.target.value)}
                 placeholder="e.g. BUET, MIT, Tsinghua..."
@@ -167,10 +170,11 @@ export const OnboardingModal: React.FC = () => {
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            <label htmlFor="setup-timezone" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
               Your Timezone
             </label>
             <select
+              id="setup-timezone"
               value={timezone}
               onChange={(e) => setTimezone(e.target.value)}
               className="w-full rounded-xl border border-slate-700 bg-slate-800/80 px-3 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"
@@ -183,20 +187,21 @@ export const OnboardingModal: React.FC = () => {
           </div>
 
           <div className="rounded-xl border border-slate-800 bg-slate-800/40 p-4 space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div>
                 <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">Weekly Goal</span>
                 <p className="text-xs text-slate-400">Qualifying practice target days per week</p>
               </div>
-              <span className="text-lg font-bold text-emerald-400">{weeklyTarget} days</span>
+              <span className="shrink-0 text-lg font-bold text-emerald-400">{weeklyTarget} days</span>
             </div>
-            <div className="flex items-center gap-2 pt-1">
+            <div className="grid grid-cols-7 gap-1 pt-1 sm:gap-2">
               {[1, 2, 3, 4, 5, 6, 7].map((num) => (
                 <button
                   key={num}
                   type="button"
+                  aria-pressed={weeklyTarget === num}
                   onClick={() => setWeeklyTarget(num)}
-                  className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  className={`min-w-0 min-h-9 rounded-lg text-xs font-semibold transition ${
                     weeklyTarget === num
                       ? 'bg-emerald-600 text-white shadow-xs'
                       : 'bg-slate-800 text-slate-400 hover:bg-slate-700 hover:text-slate-200'
@@ -210,12 +215,13 @@ export const OnboardingModal: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+              <label htmlFor="setup-reminderTime" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
                 Daily Reminder Time
               </label>
               <div className="relative">
                 <input
                   type="time"
+                  id="setup-reminderTime"
                   value={reminderTime}
                   onChange={(e) => setReminderTime(e.target.value)}
                   className="w-full rounded-xl border border-slate-700 bg-slate-800/80 px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none focus:ring-1 focus:ring-emerald-500"

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Activity, BarChart3, CalendarDays, CircleUserRound, House, Timer, UsersRound } from 'lucide-react';
+import { CPPulseLogo } from './CPPulseLogo';
+import { BarChart3, CalendarDays, CircleUserRound, House, Timer, UsersRound } from 'lucide-react';
 
 const sections = [
   { id: 'home', label: 'Today', icon: House },
@@ -32,7 +33,7 @@ export function PulseNavigation({ tab, onNavigate }: { tab: PulseTab; onNavigate
   return <>
     <aside className="pulse-sidebar">
       <a className="pulse-brand" href={pulseHref('home')} onClick={event => follow(event, 'home')}>
-        <span><Activity size={22} strokeWidth={2.5} /></span> CP Pulse
+        <CPPulseLogo showText />
       </a>
       <nav aria-label="Workspace navigation">
         {sections.map(({ id, label, icon: Icon }) => <a key={id} href={pulseHref(id)} aria-current={tab === id ? 'page' : undefined}

@@ -21,7 +21,7 @@ export const CPPulseLogo: React.FC<CPPulseLogoProps> = ({
   const currentSize = sizeMap[size];
 
   return (
-    <div className={`inline-flex items-center gap-2.5 ${className}`}>
+    <span className={`inline-flex shrink-0 items-center gap-2.5 ${className}`}>
       <img
         src="/icon.svg"
         alt=""
@@ -33,6 +33,6 @@ export const CPPulseLogo: React.FC<CPPulseLogoProps> = ({
           CP Pulse
         </span>
       )}
-    </div>
+    </span>
   );
 };

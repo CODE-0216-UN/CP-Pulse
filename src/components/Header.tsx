@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Activity, Bell, Moon, Sun, Trash2, X } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
+import { CPPulseLogo } from './CPPulseLogo';
+import { Bell, Flower2, Moon, Sun, Trash2, X } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { useNotifications } from '../context/NotificationContext';
 import type { PulseTab } from './Navigation';
@@ -10,13 +10,11 @@ const pageNames: Record<PulseTab, string> = {
 };
 
 export function Header({ activeTab, onNavigate }: { activeTab: PulseTab; onNavigate: (tab: string) => void }) {
-  const { userProfile, isDemoMode, toggleDemoMode } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { notifications, unreadCount, markAsRead, markAllAsRead, clearNotification } = useNotifications();
   const [showNotifications, setShowNotifications] = useState(false);
   const notificationArea = useRef<HTMLDivElement>(null);
   const notificationButton = useRef<HTMLButtonElement>(null);
-  const initials = userProfile?.displayName?.replace(/[^\p{L}\p{N}\s]/gu, '').trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase() || 'CP';
 
   useEffect(() => {
     if (!showNotifications) return;
@@ -38,11 +36,10 @@ export function Header({ activeTab, onNavigate }: { activeTab: PulseTab; onNavig
 
   return <header className="pulse-header">
     <div className="pulse-header-copy">
-      <button type="button" className="pulse-brand pulse-mobile-brand" onClick={() => onNavigate('home')}><span><Activity size={21} strokeWidth={2.5} /></span> CP Pulse</button>
+      <button type="button" className="pulse-brand pulse-mobile-brand" onClick={() => onNavigate('home')}><CPPulseLogo size="sm" showText /></button>
       <span className="pulse-breadcrumb">{pageNames[activeTab]}</span>
     </div>
     <div className="pulse-header-actions">
-      {isDemoMode && <button type="button" className="pulse-demo" onClick={() => toggleDemoMode(false)} aria-label="Exit demo" title="Exit demo">Demo <X size={13} /></button>}
       <button type="button" className="pulse-icon-button" onClick={toggleTheme} aria-label="Toggle theme" title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>
         {theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}
       </button>
@@ -68,7 +65,7 @@ export function Header({ activeTab, onNavigate }: { activeTab: PulseTab; onNavig
         </section>}
       </div>
       <button type="button" className="pulse-avatar" aria-label="Open profile" onClick={() => onNavigate('profile')}>
-        {userProfile?.avatarUrl ? <img src={userProfile.avatarUrl} alt="" onError={event => { event.currentTarget.hidden = true; }} /> : null}<span aria-hidden="true">{initials}</span>
+        <Flower2 size={21} aria-hidden="true" />
       </button>
     </div>
   </header>;

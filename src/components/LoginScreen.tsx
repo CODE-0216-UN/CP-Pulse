@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { PWAInstallButton } from './PWAInstallButton';
 import { CPPulseLogo } from './CPPulseLogo';
-import { Activity, AlertCircle, Check, Copy, Download, Eye, EyeOff, KeyRound } from 'lucide-react';
+import { AlertCircle, Check, Copy, Download, Eye, EyeOff, KeyRound } from 'lucide-react';
 import { SegmentedControl } from './SectionControls';
 
 function LoginField({ label, id, children }: { label: string; id: string; children: React.ReactNode }) {
@@ -15,7 +15,6 @@ export const LoginScreen: React.FC = () => {
     signInWithUsernamePassword,
     signUpWithUsernamePassword,
     recoverAccount,
-    toggleDemoMode,
     generatedRecoveryCodes,
     clearGeneratedRecoveryCodes
   } = useAuth();
@@ -188,7 +187,7 @@ export const LoginScreen: React.FC = () => {
   return <div className="pulse-login">
     <header className="pulse-auth-header"><CPPulseLogo size="md" showText /><PWAInstallButton /></header>
     <main className="pulse-auth-layout">
-      <div className="pulse-auth-art" aria-hidden="true"><div className="pulse-auth-art-logo"><Activity size={92} strokeWidth={1.35} /></div></div>
+      <div className="pulse-auth-art" aria-hidden="true"><div className="pulse-auth-art-logo"><CPPulseLogo size="xl" /></div></div>
       <section className="pulse-auth-card" aria-labelledby="auth-title">
         <div className="pulse-auth-intro">
           <h1 id="auth-title">{titles[authMode]}</h1>
@@ -251,7 +250,6 @@ export const LoginScreen: React.FC = () => {
             {isSubmitting ? 'Please wait…' : authMode === 'signin' ? 'Sign In with Username' : authMode === 'signup' ? 'Create Account & Generate Recovery Codes' : 'Reset Password & Recover Account'}
           </button>
         </form>
-        <button type="button" className="pulse-button pulse-demo-link" disabled={busy} onClick={() => toggleDemoMode(true)}>Try demo without signing in</button>
       </section>
     </main>
     <footer className="pulse-auth-credit">Created by MD. Mahadi Hasan Fahim</footer>
