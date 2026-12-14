@@ -26,40 +26,50 @@ object WidgetStorage {
     private const val KEY_UPDATED = "updated"
     private const val KEY_SYNCED = "synced"
     private const val PREFIX = "CP_PULSE_WIDGET_V1\n"
-    private const val WEB_URL = "https://cp-pulse-eta.vercel.app"
+    private const val WEB_URL = "https://cp-pulse-eta.vercel.app/#profile"
 
     fun acceptSharedText(context: Context, raw: String?): String {
         val snapshot = raw?.takeIf { it.length <= 2048 }?.trim()?.removePrefix("\uFEFF")?.replace("\r\n", "\n")
         if (snapshot == null || !snapshot.startsWith(PREFIX)) {
             return "This isn't CP Pulse widget data. Use Profile → Prepare Widget Data → Update Android Widget."
         }
-        try {
-            val data = JSONObject(snapshot.substring(PREFIX.length))
-            if (data.getInt("v") != 1) return "Unsupported widget data version."
-            val streak = data.getInt("streak")
-            val percent = data.getInt("percent")
-            if (streak !in 0..9999 || percent !in 0..100) return "Invalid widget numbers."
-            val goal = data.getString("goal")
-            val contest = data.getString("contest")
-            val contestTime = data.optString("contestTime", "")
-            val updated = data.getString("updated")
-            if (goal.length > 32 || contest.length > 90 || contestTime.length > 40 || updated.length > 40) {
-                return "Widget data is too long."
+        return try {
+            if (saveSnapshot(context, JSONObject(snapshot.substring(PREFIX.length)))) {
+                "Widget updated! Add it from Home Screen → Widgets → CP Pulse Widget."
+            } else {
+                "Invalid widget data. Refresh the summary on CP Pulse and share it again."
             }
-            // Store only bounded display text. Refresh is user initiated, not a background login.
-            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .putInt(KEY_STREAK, streak)
-                .putString(KEY_GOAL, goal)
-                .putString(KEY_CONTEST, contest)
-                .putString(KEY_CONTEST_TIME, contestTime)
-                .putString(KEY_UPDATED, updated)
-                .putBoolean(KEY_SYNCED, true)
-                .apply()
-            refreshWidgets(context)
-            return "Widget updated! Add it from Home Screen → Widgets → CP Pulse Widget."
         } catch (_: Exception) {
-            return "Invalid widget data. Refresh the summary on CP Pulse and share it again."
+            "Invalid widget data. Refresh the summary on CP Pulse and share it again."
         }
+    }
+
+    fun saveSnapshot(context: Context, data: JSONObject): Boolean {
+        if (data.optInt("v") != 1) return false
+        val streak = data.optInt("streak", -1)
+        val percent = data.optInt("percent", -1)
+        if (streak !in 0..9999 || percent !in 0..100) return false
+        val goal = data.getString("goal")
+        val contest = data.getString("contest")
+        val contestTime = data.optString("contestTime", "")
+        val updated = data.getString("updated")
+        if (goal.length > 32 || contest.length > 90 || contestTime.length > 40 || updated.length > 40) return false
+
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putInt(KEY_STREAK, streak)
+            .putString(KEY_GOAL, goal)
+            .putString(KEY_CONTEST, contest)
+            .putString(KEY_CONTEST_TIME, contestTime)
+            .putString(KEY_UPDATED, updated)
+            .putBoolean(KEY_SYNCED, true)
+            .apply()
+        refreshWidgets(context)
+        return true
+    }
+
+    fun clearSummary(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+        refreshWidgets(context)
     }
 
     fun hasData(context: Context): Boolean =
