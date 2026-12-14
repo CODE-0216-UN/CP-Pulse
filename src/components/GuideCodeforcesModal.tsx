@@ -48,14 +48,14 @@ export const GuideCodeforcesModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="w-full max-w-md rounded-3xl border border-emerald-500/30 bg-slate-900 p-6 sm:p-7 shadow-2xl text-slate-100 animate-in fade-in zoom-in-95 duration-200">
+    <div className="pulse-onboarding-overlay bg-black/80 backdrop-blur-sm">
+      <div role="dialog" aria-modal="true" aria-labelledby="codeforces-setup-title" className="pulse-onboarding-card w-full max-w-md rounded-3xl border border-emerald-500/30 bg-slate-900 p-6 sm:p-7 shadow-2xl text-slate-100 animate-in fade-in duration-200">
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
             <Trophy className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-lg font-bold text-white tracking-tight">Connect Codeforces Handle</h2>
+            <h2 id="codeforces-setup-title" className="text-lg font-bold text-white tracking-tight">Connect Codeforces Handle</h2>
             <p className="text-xs text-slate-400">Required for official rating &amp; contest analytics</p>
           </div>
         </div>
@@ -81,10 +81,11 @@ export const GuideCodeforcesModal: React.FC = () => {
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
+            <label htmlFor="codeforces-setup-handle" className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1.5">
               Codeforces Handle <span className="text-rose-400">*</span>
             </label>
             <input
+              id="codeforces-setup-handle"
               type="text"
               required
               value={handle}

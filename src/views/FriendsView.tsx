@@ -1,3 +1,4 @@
+import { ProfileAvatar } from '../components/ProfileAvatar';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useFriends } from '../context/FriendsContext';
@@ -201,11 +202,7 @@ export const FriendsView: React.FC = () => {
                         #{u.rank}
                       </div>
 
-                      <img
-                        src={u.avatarUrl || `https://api.dicebear.com/7.x/bottts/svg?seed=${u.userId}`}
-                        alt={u.displayName}
-                        className="h-10 w-10 rounded-xl object-cover ring-1 ring-slate-700"
-                      />
+                      <ProfileAvatar className="h-10 w-10 rounded-xl ring-1 ring-slate-700" />
 
                       <div>
                         <div className="flex items-center gap-2">
@@ -344,11 +341,7 @@ export const FriendsView: React.FC = () => {
                       className="flex items-center gap-3 cursor-pointer"
                       onClick={() => setViewingUserId(friend.userId)}
                     >
-                      <img
-                        src={friend.avatarUrl || `https://api.dicebear.com/7.x/bottts/svg?seed=${friend.userId}`}
-                        alt={friend.displayName}
-                        className="h-10 w-10 rounded-xl object-cover ring-1 ring-slate-700"
-                      />
+                      <ProfileAvatar className="h-10 w-10 rounded-xl ring-1 ring-slate-700" />
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
                           <h4 className="font-bold text-white text-sm">{friend.displayName}</h4>
@@ -427,11 +420,7 @@ export const FriendsView: React.FC = () => {
                     className="flex items-center justify-between rounded-2xl border border-slate-800 bg-slate-900/60 p-4"
                   >
                     <div className="flex items-center gap-3">
-                      <img
-                        src={req.fromAvatarUrl || `https://api.dicebear.com/7.x/bottts/svg?seed=${req.fromUserId}`}
-                        alt={req.fromDisplayName}
-                        className="h-9 w-9 rounded-xl object-cover"
-                      />
+                      <ProfileAvatar className="h-9 w-9 rounded-xl" />
                       <div>
                         <h4 className="font-bold text-white text-sm">{req.fromDisplayName}</h4>
                         <span className="text-xs text-slate-400">@{req.fromUsername}</span>
@@ -540,11 +529,7 @@ export const FriendsView: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-3">
-              <img
-                src={selectedFriendSummary.avatarUrl || `https://api.dicebear.com/7.x/bottts/svg?seed=${selectedFriendSummary.userId}`}
-                alt={selectedFriendSummary.displayName}
-                className="h-12 w-12 rounded-2xl object-cover ring-2 ring-emerald-500/30"
-              />
+              <ProfileAvatar className="h-12 w-12 rounded-2xl ring-2 ring-emerald-500/30" />
               <div>
                 <h4 className="text-base font-bold text-white">{selectedFriendSummary.displayName}</h4>
                 <span className="text-xs text-slate-400">@{selectedFriendSummary.username}</span>

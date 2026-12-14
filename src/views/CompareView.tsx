@@ -1,3 +1,4 @@
+import { ProfileAvatar } from '../components/ProfileAvatar';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useFriends } from '../context/FriendsContext';
@@ -222,11 +223,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
             <div className="rounded-3xl border-2 border-emerald-500/30 bg-slate-900/80 p-5 space-y-4 shadow-lg">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <img
-                    src={comparison.user1.profile.avatarUrl}
-                    alt={comparison.user1.profile.displayName}
-                    className="h-12 w-12 rounded-xl object-cover border border-emerald-500/40 bg-slate-800"
-                  />
+                  <ProfileAvatar className="h-12 w-12 rounded-xl border border-emerald-500/40" />
                   <div>
                     <div className="flex items-center gap-1.5">
                       <h3 className="text-base font-bold text-white">{comparison.user1.profile.displayName}</h3>
@@ -298,11 +295,7 @@ export const CompareView: React.FC<CompareViewProps> = ({
             <div className="rounded-3xl border-2 border-indigo-500/30 bg-slate-900/80 p-5 space-y-4 shadow-lg">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <img
-                    src={comparison.user2.profile.avatarUrl}
-                    alt={comparison.user2.profile.displayName}
-                    className="h-12 w-12 rounded-xl object-cover border border-indigo-500/40 bg-slate-800"
-                  />
+                  <ProfileAvatar className="h-12 w-12 rounded-xl border border-indigo-500/40" />
                   <div>
                     <h3 className="text-base font-bold text-white">{comparison.user2.profile.displayName}</h3>
                     <span className="text-xs text-indigo-400 font-mono">@{comparison.user2.profile.username}</span>

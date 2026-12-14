@@ -1,3 +1,4 @@
+import { ProfileAvatar } from '../components/ProfileAvatar';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { PageHeading } from '../components/SectionControls';
@@ -42,12 +43,16 @@ function AndroidWidgetSection({ getToken }: { getToken?: () => Promise<string> }
   const [shareText, setShareText] = useState('');
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState('');
+  const [showManualCopy, setShowManualCopy] = useState(false);
+  const android = /Android/i.test(navigator.userAgent);
+  const widgetLink = shareText && `intent://import?snapshot=${encodeURIComponent(shareText)}#Intent;scheme=cppulse-widget;package=com.cppulse.widget.installtest;end`;
 
   const prepare = async () => {
     if (!getToken) return;
     setLoading(true);
     setShareText('');
     setStatus('');
+    setShowManualCopy(false);
     try {
       const token = await getToken();
       const response = await apiFetch('/api/widget-summary', {
@@ -68,7 +73,7 @@ function AndroidWidgetSection({ getToken }: { getToken?: () => Promise<string> }
         updated: new Date(Number.isFinite(updatedTime) ? updatedTime : Date.now()).toISOString()
       };
       setShareText('CP_PULSE_WIDGET_V1\n' + JSON.stringify(snapshot));
-      setStatus('Widget data ready. Share it to CP Pulse Widget.');
+      setStatus('Widget data is ready.');
     } catch {
       setStatus('Could not prepare widget data. Please try again.');
     } finally {
@@ -91,7 +96,8 @@ function AndroidWidgetSection({ getToken }: { getToken?: () => Promise<string> }
       await navigator.clipboard.writeText(shareText);
       setStatus('Copied. Paste the data in the CP Pulse Widget app.');
     } catch {
-      setStatus('Could not copy automatically. Use your phone browser’s Share button below.');
+      setShowManualCopy(true);
+      setStatus('Select the widget data below and copy it, then paste it in CP Pulse Widget.');
     }
   };
 
@@ -99,7 +105,7 @@ function AndroidWidgetSection({ getToken }: { getToken?: () => Promise<string> }
     <SettingsSection title="Android Home-Screen Widget">
       <p className="text-sm text-slate-400">
         {getToken
-          ? 'Install CP Pulse Widget on Android. Prepare your current streak, weekly goal, and next contest, then select CP Pulse Widget from the Share menu.'
+          ? 'Install the latest CP Pulse Widget APK on Android. Prepare your streak, weekly goal and next contest, then tap Update Android Widget in Chrome.'
           : 'Sign in to prepare your personal widget data.'}
       </p>
       {getToken && <div className="mt-3 flex flex-wrap gap-2">
@@ -107,12 +113,21 @@ function AndroidWidgetSection({ getToken }: { getToken?: () => Promise<string> }
           {loading ? 'Preparing…' : 'Prepare Widget Data'}
         </button>
         {shareText && <>
+          {android && <a className="pulse-button pulse-primary" href={widgetLink}>Update Android Widget</a>}
           {typeof navigator.share === 'function' && <button type="button" className="pulse-button pulse-secondary" onClick={share}>
             Share to Android widget
           </button>}
           <button type="button" className="pulse-button pulse-secondary" onClick={copy}>Copy widget data</button>
         </>}
       </div>}
+      {showManualCopy && shareText && <textarea
+        className="mt-3 w-full rounded-lg border border-slate-700 p-2 text-sm"
+        aria-label="Widget data to copy"
+        rows={4}
+        value={shareText}
+        readOnly
+        onFocus={event => event.currentTarget.select()}
+      />}
       {status && <p role="status" className="mt-2 text-sm text-slate-400">{status}</p>}
     </SettingsSection>
   );
@@ -126,7 +141,6 @@ export const ProfileView: React.FC<{ actions?: React.ReactNode }> = ({ actions }
     changePassword,
     signOutUser,
     isDemoMode,
-    toggleDemoMode,
     exportUserData,
     deleteUserAccount
   } = useAuth();
@@ -476,7 +490,6 @@ export const ProfileView: React.FC<{ actions?: React.ReactNode }> = ({ actions }
     }
   };
 
-  const initials = (userProfile?.displayName || userProfile?.username || 'CP').match(/[\p{L}\p{N}]+/gu)?.slice(0, 2).map(word => word[0]).join('').toUpperCase() || 'CP';
 
   return (
     <div className="pulse-section pulse-profile">
@@ -484,10 +497,7 @@ export const ProfileView: React.FC<{ actions?: React.ReactNode }> = ({ actions }
       <div className="pulse-panel pulse-profile-card">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
-            <span className="pulse-profile-avatar" aria-hidden="true">
-              {initials}
-              {userProfile?.avatarUrl && <img key={userProfile.avatarUrl} src={userProfile.avatarUrl} alt="" onError={event => { event.currentTarget.hidden = true; }} />}
-            </span>
+            <ProfileAvatar className="h-[60px] w-[60px] rounded-[14px] border border-[var(--pulse-line)]" />
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="pulse-block-title">
@@ -512,10 +522,7 @@ export const ProfileView: React.FC<{ actions?: React.ReactNode }> = ({ actions }
             </div>
           </div>
 
-          {!isDemoMode && <div className="flex gap-2 flex-wrap">
-            <button type="button" className="pulse-button pulse-secondary" onClick={() => toggleDemoMode(true)}>Try demo</button>
-            <button type="button" className="pulse-button pulse-secondary" onClick={signOutUser}>Sign Out</button>
-          </div>}
+          <button type="button" className="pulse-button pulse-secondary" onClick={signOutUser}>Sign Out</button>
         </div>
       </div>
 

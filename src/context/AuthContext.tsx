@@ -2,7 +2,6 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { User, onAuthStateChanged, signInWithPopup, signOut, signInWithCustomToken } from 'firebase/auth';
 import { auth, googleProvider } from '../lib/firebase';
 import { UserProfile } from '../types';
-import { DEMO_USER_PROFILE } from '../lib/demoData';
 import { apiFetch } from '../lib/apiClient';
 import { ClientStorageRequestError, getSavedProfile } from '../lib/clientStorage';
 
@@ -27,7 +26,6 @@ interface AuthContextType {
   changePassword: (oldPassword: string, newPassword: string) => Promise<void>;
   recoverAccount: (username: string, recoveryCode: string, newPassword: string) => Promise<void>;
   signOutUser: () => Promise<void>;
-  toggleDemoMode: (enable?: boolean) => void;
   completeOnboarding: (data: {
     username: string;
     displayName: string;
@@ -51,18 +49,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState(true);
   const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [generatedRecoveryCodes, setGeneratedRecoveryCodes] = useState<string[] | null>(null);
-  const [isDemoMode, setIsDemoMode] = useState<boolean>(() => {
-    return localStorage.getItem('cp_pulse_demo_mode') === 'true';
-  });
 
   useEffect(() => {
-    if (isDemoMode) {
-      setUser(null);
-      setUserProfile(DEMO_USER_PROFILE);
-      setNeedsOnboarding(false);
-      setLoading(false);
-      return;
-    }
 
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
@@ -107,30 +95,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     return () => unsubscribe();
-  }, [isDemoMode]);
-
-  const toggleDemoMode = (enable?: boolean) => {
-    const nextState = enable !== undefined ? enable : !isDemoMode;
-    setIsDemoMode(nextState);
-    localStorage.setItem('cp_pulse_demo_mode', String(nextState));
-    if (nextState) {
-      setUser(null);
-      setUserProfile(DEMO_USER_PROFILE);
-      setNeedsOnboarding(false);
-    } else {
-      if (auth.currentUser) {
-        setUser(auth.currentUser);
-      } else {
-        setUser(null);
-        setUserProfile(null);
-      }
-    }
-  };
+  }, []);
 
   const signInWithGoogle = async () => {
-    if (isDemoMode) {
-      toggleDemoMode(false);
-    }
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
@@ -140,10 +107,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signInWithUsernamePassword = async (username: string, password: string) => {
-    if (isDemoMode) {
-      toggleDemoMode(false);
-    }
-
     const res = await apiFetch('/api/auth/login-username', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -167,10 +130,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     timezone?: string;
     weeklyTarget?: number;
   }): Promise<string[]> => {
-    if (isDemoMode) {
-      toggleDemoMode(false);
-    }
-
     const res = await apiFetch('/api/auth/register-username', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -228,10 +187,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signOutUser = async () => {
-    if (isDemoMode) {
-      toggleDemoMode(false);
-      return;
-    }
     try {
       if (user) {
         const idToken = await user.getIdToken();
@@ -289,7 +244,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         body: JSON.stringify({
           username: cleanUsername,
           displayName: data.displayName.trim() || cleanUsername,
-          avatarUrl: data.avatarUrl || user.photoURL || `https://api.dicebear.com/7.x/bottts/svg?seed=${cleanUsername}`,
+          avatarUrl: data.avatarUrl || '',
           codeforcesHandle: cleanCf,
           university: data.university?.trim() || '',
           timezone: data.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Dhaka',
@@ -313,10 +268,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const updateProfile = async (updates: Partial<UserProfile>) => {
-    if (isDemoMode) {
-      setUserProfile((prev) => (prev ? { ...prev, ...updates, updatedAt: new Date().toISOString() } : null));
-      return;
-    }
     if (!user || !userProfile) return;
 
     try {
@@ -353,10 +304,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const deleteUserAccount = async (): Promise<{ success: boolean; errors?: string[] }> => {
-    if (isDemoMode) {
-      toggleDemoMode(false);
-      return { success: true };
-    }
     if (!user) return { success: false, errors: ["No active user to delete."] };
 
     try {
@@ -392,7 +339,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         userProfile,
         loading,
         needsOnboarding,
-        isDemoMode,
+        isDemoMode: false,
         generatedRecoveryCodes,
         clearGeneratedRecoveryCodes: () => setGeneratedRecoveryCodes(null),
         signInWithGoogle,
@@ -401,7 +348,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         changePassword,
         recoverAccount,
         signOutUser,
-        toggleDemoMode,
         completeOnboarding,
         updateProfile,
         exportUserData,

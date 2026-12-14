@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Activity, Info, UsersRound } from 'lucide-react';
+import { CPPulseLogo } from './components/CPPulseLogo';
+import { Info, UsersRound } from 'lucide-react';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PracticeProvider } from './context/PracticeContext';
@@ -22,7 +23,7 @@ const ProfileView = React.lazy(() => import('./views/ProfileView').then(m => ({ 
 const SolvesDashboardView = React.lazy(() => import('./views/SolvesDashboardView').then(m => ({ default: m.SolvesDashboardView })));
 
 function MainAppContent() {
-  const { user, userProfile, loading, needsOnboarding, isDemoMode } = useAuth();
+  const { user, userProfile, loading, needsOnboarding } = useAuth();
   const [showAbout, setShowAbout] = useState(false);
   const [route, setRoute] = useState(readPulseRoute);
   const { tab, logPractice } = route;
@@ -50,8 +51,8 @@ function MainAppContent() {
     setRoute(readPulseRoute());
   }, []);
 
-  if (loading) return <div className="pulse-loading" role="status"><Activity size={26} /> Loading CP Pulse…</div>;
-  if (!user && !isDemoMode) return <LoginScreen />;
+  if (loading) return <div className="pulse-loading" role="status"><CPPulseLogo size="sm" /> Loading CP Pulse…</div>;
+  if (!user) return <LoginScreen />;
 
   return <div className="pulse-shell theme-page">
     <OfflineIndicator />
@@ -75,7 +76,7 @@ function MainAppContent() {
     </div>
     <AboutModal isOpen={showAbout} onClose={() => setShowAbout(false)} />
     {needsOnboarding && <OnboardingModal />}
-    {!isDemoMode && user && userProfile && !userProfile.codeforcesHandle && !needsOnboarding && <GuideCodeforcesModal />}
+    {user && userProfile && !userProfile.codeforcesHandle && !needsOnboarding && <GuideCodeforcesModal />}
   </div>;
 }
 

@@ -29,11 +29,12 @@ object WidgetStorage {
     private const val WEB_URL = "https://cp-pulse-eta.vercel.app"
 
     fun acceptSharedText(context: Context, raw: String?): String {
-        if (raw == null || raw.length > 2048 || !raw.startsWith(PREFIX)) {
-            return "This isn't CP Pulse widget data. Use Profile → Prepare Widget Data → Share."
+        val snapshot = raw?.takeIf { it.length <= 2048 }?.trim()?.removePrefix("\uFEFF")?.replace("\r\n", "\n")
+        if (snapshot == null || !snapshot.startsWith(PREFIX)) {
+            return "This isn't CP Pulse widget data. Use Profile → Prepare Widget Data → Update Android Widget."
         }
         try {
-            val data = JSONObject(raw.substring(PREFIX.length))
+            val data = JSONObject(snapshot.substring(PREFIX.length))
             if (data.getInt("v") != 1) return "Unsupported widget data version."
             val streak = data.getInt("streak")
             val percent = data.getInt("percent")
@@ -65,7 +66,7 @@ object WidgetStorage {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_SYNCED, false)
 
     fun readableSummary(context: Context): String {
-        if (!hasData(context)) return "No data yet. Open CP Pulse in Chrome and share your widget summary."
+        if (!hasData(context)) return "No data yet. Open CP Pulse in Chrome and update your widget from Profile."
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return "${p.getInt(KEY_STREAK, 0)}-day streak • ${p.getString(KEY_GOAL, "—")}\nNext: ${p.getString(KEY_CONTEST, "No upcoming contest")}" 
     }

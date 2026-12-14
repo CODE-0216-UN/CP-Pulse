@@ -1,3 +1,4 @@
+import { ProfileAvatar } from './ProfileAvatar';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { UserPublicProfile, CodeforcesSubmission } from '../types';
@@ -120,11 +121,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             {/* Profile Header Card */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5 rounded-2xl border border-slate-800 bg-gradient-to-r from-slate-850 via-slate-900 to-slate-850 p-5">
               <div className="flex items-center gap-4">
-                <img
-                  src={profile.avatarUrl}
-                  alt={profile.displayName}
-                  className="h-16 w-16 rounded-2xl border-2 border-emerald-500/30 bg-slate-800 object-cover shadow-md"
-                />
+                <ProfileAvatar className="h-16 w-16 rounded-2xl border-2 border-emerald-500/30 shadow-md" />
                 <div className="space-y-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <h2 className="text-xl font-extrabold text-white tracking-tight">{profile.displayName}</h2>

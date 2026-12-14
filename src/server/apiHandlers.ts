@@ -192,7 +192,7 @@ export function handleApiRequest(req: IncomingMessage, res: ServerResponse): boo
             userId,
             username: cleanUsername,
             displayName: displayName || cleanUsername,
-            avatarUrl: `https://api.dicebear.com/7.x/bottts/svg?seed=${cleanUsername}`,
+            avatarUrl: '',
             createdAt: new Date().toISOString()
           });
         });
@@ -245,7 +245,7 @@ export function handleApiRequest(req: IncomingMessage, res: ServerResponse): boo
           userId,
           username: cleanUsername,
           displayName: displayName?.trim() || cleanUsername,
-          avatarUrl: `https://api.dicebear.com/7.x/bottts/svg?seed=${cleanUsername}`,
+          avatarUrl: '',
           codeforcesHandle: verifiedCfHandle,
           cfValidated: true,
           cfValidatedAt: nowIso,
@@ -1113,7 +1113,7 @@ export function handleApiRequest(req: IncomingMessage, res: ServerResponse): boo
       }
 
       const nowIso = new Date().toISOString();
-      const avatarUrl = body.avatarUrl || `https://api.dicebear.com/7.x/bottts/svg?seed=${cleanUsername}`;
+      const avatarUrl = body.avatarUrl || '';
       const usernameRef = adminDb.collection('usernames').doc(cleanUsername);
 
       // Atomic username reservation in transaction
@@ -1351,7 +1351,7 @@ export function handleApiRequest(req: IncomingMessage, res: ServerResponse): boo
         fromUserId: authUser.uid,
         fromUsername: requesterData.username || authUser.email?.split('@')[0] || 'coder',
         fromDisplayName: requesterData.displayName || requesterData.username || 'Coder',
-        fromAvatarUrl: requesterData.avatarUrl || `https://api.dicebear.com/7.x/bottts/svg?seed=${authUser.uid}`,
+        fromAvatarUrl: requesterData.avatarUrl || '',
         toUserId: targetUserId,
         toUsername: targetUsername || targetData.username || 'coder',
         status: 'pending',
