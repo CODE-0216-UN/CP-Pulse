@@ -1,10 +1,9 @@
 import React, { createContext, useContext, useEffect, useState, useMemo, useRef } from 'react';
-import { collection, query, where, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { useAuth } from './AuthContext';
 import { Contest, ContestRegistrationStatus } from '../types';
 import { DEMO_CONTESTS } from '../lib/demoData';
 import { apiFetch } from '../lib/apiClient';
+import { watchSavedData, changeSavedData } from '../lib/clientStorage';
 
 interface ContestContextType {
   myContests: Contest[];
@@ -46,31 +45,15 @@ export const ContestProvider: React.FC<{ children: React.ReactNode }> = ({ child
       return;
     }
 
+    setMyContests([]);
     setLoading(true);
-    const contestQuery = query(
-      collection(db, 'contests'),
-      where('userId', '==', user.uid)
-    );
-
-    const unsubscribe = onSnapshot(
-      contestQuery,
-      (snapshot) => {
-        const items: Contest[] = [];
-        snapshot.forEach((snap) => {
-          items.push(snap.data() as Contest);
-        });
-        // Sort chronologically by startTime
-        items.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
-        setMyContests(items);
-        setLoading(false);
-      },
-      (error) => {
-        setLoading(false);
-        handleFirestoreError(error, OperationType.LIST, 'contests');
-      }
-    );
-
-    return () => unsubscribe();
+    return watchSavedData<Contest[]>(user, 'contests', items => {
+      setMyContests(items.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime()));
+      setLoading(false);
+    }, error => {
+      console.warn('Could not load contests:', error);
+      setLoading(false);
+    });
   }, [user, isDemoMode]);
 
   // Load public contest feed from backend API
@@ -138,13 +121,8 @@ export const ContestProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     if (!user) throw new Error("Must be signed in to save contests.");
 
-    try {
-      const ref = doc(db, 'contests', contestId);
-      await setDoc(ref, newContest);
-      return contestId;
-    } catch (err) {
-      handleFirestoreError(err, OperationType.CREATE, `contests/${contestId}`);
-    }
+    await changeSavedData(user, 'contests', contestId, 'POST', newContest);
+    return contestId;
   };
 
   const updateContest = async (id: string, updates: Partial<Contest>) => {
@@ -155,12 +133,7 @@ export const ContestProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     if (!user) return;
 
-    try {
-      const ref = doc(db, 'contests', id);
-      await setDoc(ref, { ...updates, updatedAt: new Date().toISOString() }, { merge: true });
-    } catch (err) {
-      handleFirestoreError(err, OperationType.UPDATE, `contests/${id}`);
-    }
+    await changeSavedData(user, 'contests', id, 'PUT', updates);
   };
 
   const deleteContest = async (id: string) => {
@@ -171,12 +144,7 @@ export const ContestProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     if (!user) return;
 
-    try {
-      const ref = doc(db, 'contests', id);
-      await deleteDoc(ref);
-    } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `contests/${id}`);
-    }
+    await changeSavedData(user, 'contests', id, 'DELETE');
   };
 
   const updateRegistrationStatus = async (id: string, status: ContestRegistrationStatus) => {

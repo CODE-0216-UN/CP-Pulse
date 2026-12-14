@@ -1,10 +1,10 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { User, onAuthStateChanged, signInWithPopup, signOut, signInWithCustomToken } from 'firebase/auth';
-import { doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
-import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../lib/firebase';
+import { auth, googleProvider } from '../lib/firebase';
 import { UserProfile } from '../types';
 import { DEMO_USER_PROFILE } from '../lib/demoData';
 import { apiFetch } from '../lib/apiClient';
+import { ClientStorageRequestError, getSavedProfile } from '../lib/clientStorage';
 
 interface AuthContextType {
   user: User | null;
@@ -68,10 +68,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(currentUser);
       if (currentUser) {
         try {
-          const userDocRef = doc(db, 'users', currentUser.uid);
-          const snap = await getDoc(userDocRef);
-          if (snap.exists()) {
-            const data = snap.data() as UserProfile;
+          const data = await getSavedProfile<UserProfile>(currentUser);
+          if (auth.currentUser !== currentUser) return;
+          if (data) {
             // Check session revocation
             if (data.sessionsRevokedAt) {
               const tokenResult = await currentUser.getIdTokenResult();
@@ -92,8 +91,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             setNeedsOnboarding(true);
           }
         } catch (err) {
+          if (auth.currentUser !== currentUser) return;
+          if (err instanceof ClientStorageRequestError && err.status === 401) {
+            await signOut(auth);
+            return;
+          }
           console.error("Error loading user profile:", err);
-          setNeedsOnboarding(true);
+          setNeedsOnboarding(false);
         }
       } else {
         setUserProfile(null);
@@ -268,8 +272,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
 
     try {
-      const usernameDocRef = doc(db, 'usernames', cleanUsername);
-      const usernameSnap = await getDoc(usernameDocRef);
       const cleanCf = data.codeforcesHandle?.trim() || '';
       if (!cleanCf) {
         throw new Error("A valid Codeforces handle is required to complete onboarding.");

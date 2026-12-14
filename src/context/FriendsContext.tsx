@@ -1,10 +1,9 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { collection, query, where, onSnapshot, doc, getDoc, setDoc, deleteDoc } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { useAuth } from './AuthContext';
 import { BlockedUser, FriendRequest, Friendship, LeaderboardUser, UserSummary } from '../types';
 import { DEMO_FRIENDS_SUMMARIES } from '../lib/demoData';
 import { apiFetch } from '../lib/apiClient';
+import { watchSavedData, refreshSavedData } from '../lib/clientStorage';
 
 interface FriendsContextType {
   friends: UserSummary[];
@@ -69,98 +68,29 @@ export const FriendsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       return;
     }
 
+    setFriendships([]);
+    setFriendSummaries([]);
+    setBlockedUsers([]);
+    setIncomingRequests([]);
+    setOutgoingRequests([]);
     setLoading(true);
-
-    // 1. Friendships where user is a participant
-    const friendshipsQuery = query(
-      collection(db, 'friendships'),
-      where('users', 'array-contains', user.uid)
-    );
-
-    const unsubFriendships = onSnapshot(friendshipsQuery, async (snapshot) => {
-      const fList: Friendship[] = [];
-      const friendIds: string[] = [];
-
-      snapshot.forEach((snap) => {
-        const data = snap.data() as Friendship;
-        fList.push(data);
-        const otherId = data.users.find((uid) => uid !== user.uid);
-        if (otherId) friendIds.push(otherId);
-      });
-      setFriendships(fList);
-
-      if (friendIds.length > 0) {
-        try {
-          const summaries: UserSummary[] = [];
-          for (const fId of friendIds) {
-            const sumSnap = await getDoc(doc(db, 'userSummaries', fId));
-            if (sumSnap.exists()) {
-              summaries.push(sumSnap.data() as UserSummary);
-            }
-          }
-          setFriendSummaries(summaries);
-        } catch (e) {
-          console.warn("Could not load friend summaries:", e);
-        }
-      } else {
-        setFriendSummaries([]);
-      }
+    return watchSavedData<{
+      friendships: Friendship[];
+      friendSummaries: UserSummary[];
+      incomingRequests: FriendRequest[];
+      outgoingRequests: FriendRequest[];
+      blockedUsers: BlockedUser[];
+    }>(user, 'friends', data => {
+      setFriendships(data.friendships);
+      setFriendSummaries(data.friendSummaries);
+      setIncomingRequests(data.incomingRequests);
+      setOutgoingRequests(data.outgoingRequests);
+      setBlockedUsers(data.blockedUsers);
       setLoading(false);
-    }, (err) => {
+    }, error => {
+      console.warn('Could not load friendships:', error);
       setLoading(false);
-      handleFirestoreError(err, OperationType.LIST, 'friendships');
     });
-
-    // 2. Incoming friend requests
-    const incomingQuery = query(
-      collection(db, 'friendRequests'),
-      where('toUserId', '==', user.uid),
-      where('status', '==', 'pending')
-    );
-
-    const unsubIncoming = onSnapshot(incomingQuery, (snap) => {
-      const reqs: FriendRequest[] = [];
-      snap.forEach((d) => reqs.push(d.data() as FriendRequest));
-      setIncomingRequests(reqs);
-    }, (err) => {
-      handleFirestoreError(err, OperationType.LIST, 'friendRequests (incoming)');
-    });
-
-    // 3. Outgoing friend requests
-    const outgoingQuery = query(
-      collection(db, 'friendRequests'),
-      where('fromUserId', '==', user.uid),
-      where('status', '==', 'pending')
-    );
-
-    const unsubOutgoing = onSnapshot(outgoingQuery, (snap) => {
-      const reqs: FriendRequest[] = [];
-      snap.forEach((d) => reqs.push(d.data() as FriendRequest));
-      setOutgoingRequests(reqs);
-    }, (err) => {
-      handleFirestoreError(err, OperationType.LIST, 'friendRequests (outgoing)');
-    });
-
-    // 4. Blocked Users
-    const blockedQuery = query(
-      collection(db, 'blockedUsers'),
-      where('blockerId', '==', user.uid)
-    );
-
-    const unsubBlocked = onSnapshot(blockedQuery, (snap) => {
-      const blockedList: BlockedUser[] = [];
-      snap.forEach((d) => blockedList.push(d.data() as BlockedUser));
-      setBlockedUsers(blockedList);
-    }, (err) => {
-      // ignore
-    });
-
-    return () => {
-      unsubFriendships();
-      unsubIncoming();
-      unsubOutgoing();
-      unsubBlocked();
-    };
   }, [user, isDemoMode]);
 
   // Exact username search
@@ -218,6 +148,7 @@ export const FriendsProvider: React.FC<{ children: React.ReactNode }> = ({ child
       },
       body: JSON.stringify({ targetUserId, targetUsername })
     });
+      if (res.ok) refreshSavedData('friends');
 
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data.success) {
@@ -239,6 +170,7 @@ export const FriendsProvider: React.FC<{ children: React.ReactNode }> = ({ child
         },
         body: JSON.stringify({ action: 'accept', requestId })
       });
+      if (res.ok) refreshSavedData('friends');
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
         throw new Error(data.error || "Failed to accept friend request.");
@@ -261,6 +193,7 @@ export const FriendsProvider: React.FC<{ children: React.ReactNode }> = ({ child
         },
         body: JSON.stringify({ action: 'reject', requestId })
       });
+      if (res.ok) refreshSavedData('friends');
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
         throw new Error(data.error || "Failed to reject friend request.");
@@ -283,6 +216,7 @@ export const FriendsProvider: React.FC<{ children: React.ReactNode }> = ({ child
         },
         body: JSON.stringify({ action: 'cancel', requestId })
       });
+      if (res.ok) refreshSavedData('friends');
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
         throw new Error(data.error || "Failed to cancel friend request.");
@@ -305,6 +239,7 @@ export const FriendsProvider: React.FC<{ children: React.ReactNode }> = ({ child
         },
         body: JSON.stringify({ action: 'remove', friendUserId })
       });
+      if (res.ok) refreshSavedData('friends');
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
         throw new Error(data.error || "Failed to remove friend.");
@@ -328,6 +263,7 @@ export const FriendsProvider: React.FC<{ children: React.ReactNode }> = ({ child
         },
         body: JSON.stringify({ targetUserId, targetUsername })
       });
+      if (res.ok) refreshSavedData('friends');
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
         throw new Error(data.error || "Failed to block user.");
@@ -351,6 +287,7 @@ export const FriendsProvider: React.FC<{ children: React.ReactNode }> = ({ child
         },
         body: JSON.stringify({ targetUserId })
       });
+      if (res.ok) refreshSavedData('friends');
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.success) {
         throw new Error(data.error || "Failed to unblock user.");
