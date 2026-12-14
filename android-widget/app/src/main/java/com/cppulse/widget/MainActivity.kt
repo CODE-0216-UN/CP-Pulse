@@ -33,13 +33,24 @@ class MainActivity : Activity() {
     }
 
     private fun acceptIntent(source: Intent?) {
-        if (source?.action == Intent.ACTION_SEND && source.type == "text/plain") {
-            val sharedText = source.getStringExtra(Intent.EXTRA_TEXT)
-            status.text = WidgetStorage.acceptSharedText(this, sharedText)
-            // Do not leave shared data in the Intent after processing.
-            source.removeExtra(Intent.EXTRA_TEXT)
-            refreshUI()
+        val snapshot = when (source?.action) {
+            Intent.ACTION_SEND -> {
+                if (source.type?.startsWith("text/") != true) return
+                source.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+                    ?: source.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+            }
+            Intent.ACTION_VIEW -> {
+                val uri = source.data
+                if (uri?.scheme != "cppulse-widget" || uri.host != "import") return
+                uri.getQueryParameter("snapshot")
+            }
+            else -> return
         }
+        source.removeExtra(Intent.EXTRA_TEXT)
+        source.data = null
+        source.clipData = null
+        status.text = WidgetStorage.acceptSharedText(this, snapshot)
+        refreshUI()
     }
 
     private fun refreshUI() { current.text = WidgetStorage.readableSummary(this) }
@@ -69,13 +80,13 @@ class MainActivity : Activity() {
         status = paragraph("", 14f, Color.rgb(255, 205, 110))
         paragraph("1. In Android, long-press an empty home-screen area → Widgets → CP Pulse Widget.\n" +
                   "2. In Chrome, sign in to CP Pulse → Profile → Prepare Widget Data.\n" +
-                  "3. Tap Share to Android widget and select CP Pulse Widget.\n" +
-                  "4. Repeat whenever you want fresh data. There is no automatic background sync.", 14f)
+                  "3. Tap Update Android Widget. You can also share the data to this app.\n" +
+                  "4. Repeat to refresh your streak and upcoming contest.", 14f)
 
         Button(this).apply {
             text = "Open CP Pulse in browser"
             setOnClickListener {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://cp-pulse-eta.vercel.app")))
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://cp-pulse-eta.vercel.app/#profile")))
             }
             root.addView(this, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
