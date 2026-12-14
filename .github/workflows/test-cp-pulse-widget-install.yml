@@ -64,7 +64,12 @@ jobs:
             adb shell wm dismiss-keyguard
             widget_url=$(python3 -c 'import json, urllib.parse; print("cppulse-widget://import?snapshot=" + urllib.parse.quote("CP_PULSE_WIDGET_V1\n" + json.dumps(dict(v=1, streak=21, percent=50, goal="2 of 4 days", contest="Test Contest", updated="2026-12-14T00:00:00.000Z")), safe=""))') && adb shell "am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d '$widget_url' com.cppulse.widget.installtest"
             adb exec-out run-as com.cppulse.widget.installtest cat shared_prefs/pulse_widget_summary.xml | python3 -c 'import sys, xml.etree.ElementTree as ET; fields = {item.attrib["name"]: item.get("value", item.text) for item in ET.parse(sys.stdin).getroot()}; expected = dict(synced="true", streak="21", goal="2 of 4 days", contest="Test Contest"); assert all(fields.get(key) == value for key, value in expected.items()), fields'
-            echo "APK installation and widget import PASSED"
+            adb shell cmd package resolve-activity --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d cppulse-widget://pair com.cppulse.widget.installtest | grep -q 'MainActivity'
+            adb shell am force-stop com.cppulse.widget.installtest
+            printf '%s' '<?xml version="1.0" encoding="utf-8"?><map><string name="device_token">cpwidget_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA</string></map>' | adb shell 'run-as com.cppulse.widget.installtest sh -c "mkdir -p shared_prefs && cat > shared_prefs/pulse_widget_connection.xml"'
+            adb shell am start -W -n com.cppulse.widget.installtest/com.cppulse.widget.MainActivity
+            adb shell dumpsys jobscheduler com.cppulse.widget.installtest | grep -q 'com.cppulse.widget.WidgetSyncJob'
+            echo "APK installation, widget import, pair link and periodic job registration PASSED"
 
       - name: Upload APK
         if: always()
